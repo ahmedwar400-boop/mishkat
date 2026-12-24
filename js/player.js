@@ -1,5 +1,5 @@
-import { ICON } from './icons.js?v=37';
-import { parseSubtitles, SubtitleView } from './subs.js?v=37';
+import { ICON } from './icons.js?v=38';
+import { parseSubtitles, SubtitleView } from './subs.js?v=38';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

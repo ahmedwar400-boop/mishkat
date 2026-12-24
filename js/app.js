@@ -1,8 +1,8 @@
-import { ICON } from './icons.js?v=37';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=37';
-import { Player, fmtTime } from './player.js?v=37';
+import { ICON } from './icons.js?v=38';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=38';
+import { Player, fmtTime } from './player.js?v=38';
 
-const VERSION = 37;
+const VERSION = 38;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -1066,6 +1066,39 @@ grid.addEventListener('keydown', (e) => {
   focusCard(i);
 });
 
+/* ------------------------- wheel over the carousel ------------------------- */
+const _wheel = { lock: 0, last: 0, acc: 0 };
+function wheelStep(dir) {
+  const n = state.queue.length;
+  if (n < 2) return;
+  state.sel = (state.sel + dir + n) % n;
+  render();
+}
+function onCarouselWheel(e) {
+  if (player.isOpen || state.view !== 'carousel' || state.queue.length < 2) return;
+  const dy = e.deltaY || 0, dx = e.deltaX || 0;
+  const d = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+  e.preventDefault();                       // the page never scrolls under the carousel
+  const now = performance.now();
+  const gap = now - _wheel.last;
+  _wheel.last = now;
+  if (gap > 160) _wheel.acc = 0;            // a fresh gesture
+  if (Math.abs(d) < 2) return;
+  _wheel.acc += d;
+  if (now < _wheel.lock) return;            // throttled: one cover per gesture
+  if (gap > 160 || Math.abs(_wheel.acc) >= 260) {
+    _wheel.lock = now + 190;
+    _wheel.acc = 0;
+    wheelStep(d > 0 ? 1 : -1);              // down / right = next
+  }
+}
+function bindCarouselWheel() {
+  ['#carousel', '#cinfo'].forEach((sel) => {
+    const el = $(sel);
+    if (el) el.addEventListener('wheel', onCarouselWheel, { passive: false });
+  });
+}
+
 document.addEventListener('keydown', (e) => {
   if (!$('#modal').hidden) return;
   const wallOpen = document.body.classList.contains('wall-open');
@@ -1201,6 +1234,7 @@ async function init() {
     const b = e.target.closest('.tab');
     if (b && b.dataset.tab) setTab(b.dataset.tab);
   });
+  bindCarouselWheel();
   $('#cPrev').onclick = () => { const n = state.queue.length; if (n) { state.sel = ((state.sel - 1) % n + n) % n; render(); } };
   $('#cNext').onclick = () => { const n = state.queue.length; if (n) { state.sel = (state.sel + 1) % n; render(); } };
   $('#btnFolder').onclick = pickFolder;
