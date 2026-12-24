@@ -1,8 +1,8 @@
-const V = 36;
+const V = 37;
 const CACHE = 'mishkat-v' + V;
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'version.json',
-  'styles.css?v=' + V, 'js/app.js?v=' + V, 'js/player.js', 'js/db.js', 'js/subs.js', 'js/icons.js',
+  'styles.css?v=' + V, 'js/app.js?v=' + V, 'js/player.js?v=' + V, 'js/db.js?v=' + V, 'js/subs.js?v=' + V, 'js/icons.js?v=' + V,
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'demo/index.json?v=' + V
 ];
@@ -34,6 +34,20 @@ self.addEventListener('fetch', (e) => {
         caches.open(CACHE).then((c) => c.put('index.html', copy)).catch(() => {});
         return res;
       }).catch(() => caches.match('index.html'))
+    );
+    return;
+  }
+  const isCode = /\.(js|css|json|webmanifest)$/.test(url.pathname);
+  if (isCode) {
+    // always try the network first for code, so a new version is never stuck behind the cache
+    e.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(req).then((hit) => hit || caches.match('index.html')))
     );
     return;
   }
