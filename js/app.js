@@ -1,8 +1,8 @@
-import { ICON } from './icons.js?v=41';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=41';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=41';
+import { ICON } from './icons.js?v=42';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=42';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=42';
 
-const VERSION = 41;
+const VERSION = 42;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -930,6 +930,10 @@ function renderCarousel(list) {
     b.className = 'cbadge';
     b.textContent = (it.ext || '').toUpperCase();
     d.appendChild(b);
+    const ct = document.createElement('span');
+    ct.className = 'ctitle';
+    ct.textContent = it.title;
+    d.appendChild(ct);
     const hkRec = state.settings.keyBadges ? state.hotkeys.find((h) => h.kind === 'item' && h.id === it.id) : null;
     if (hkRec) {
       const kk = document.createElement('span');
