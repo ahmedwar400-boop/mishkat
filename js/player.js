@@ -92,6 +92,8 @@ export class Player {
       const d = this.video.duration || 0; if (d) this.video.currentTime = ratioOf(ev) * d;
     });
     seek.addEventListener('pointerup', (ev) => { dragging = false; try { seek.releasePointerCapture(ev.pointerId); } catch (e) {} });
+    seek.addEventListener('pointermove', (ev) => this._thumbMove(ev));
+    seek.addEventListener('pointerleave', () => this._thumbHide());
 
     v.addEventListener('loadedmetadata', () => {
       $('#tDur', this.root).textContent = fmtTime(v.duration);
@@ -183,6 +185,7 @@ export class Player {
     if (this.objUrl) URL.revokeObjectURL(this.objUrl);
     this.objUrl = URL.createObjectURL(file);
     this.video.src = this.objUrl;
+    this._thumbSetup();
     this.video.preload = this.settings.fast === '2' ? 'auto' : 'metadata';
     this.video.load();
     this._ensureAudio();
@@ -341,6 +344,64 @@ export class Player {
     const base = Number(this.settings.subSize) || 44;
     const px = Math.round(base * Math.max(0.62, Math.min(1.5, h / 900)));
     this.root.style.setProperty('--sub-size', px + 'px');
+  }
+
+  /* ------------------------------ seek thumbnails ------------------------------ */
+  _thumbSetup() {
+    const tip = $('#thumb', this.root);
+    if (!tip) return;
+    if (!this._thumbCanvas) {
+      this._thumbCanvas = document.createElement('canvas');
+      this._thumbCanvas.width = 184; this._thumbCanvas.height = 104;
+      this._thumbImg = tip.querySelector('img');
+      this._thumbLabel = tip.querySelector('span');
+    }
+    if (!this._thumbVideo) {
+      const tv = document.createElement('video');
+      tv.muted = true; tv.playsInline = true; tv.preload = 'auto';
+      this._thumbVideo = tv;
+      tv.addEventListener('seeked', () => {
+        this._thumbBusy = false;
+        try {
+          const g = this._thumbCanvas.getContext('2d');
+          g.drawImage(tv, 0, 0, this._thumbCanvas.width, this._thumbCanvas.height);
+          this._thumbImg.src = this._thumbCanvas.toDataURL('image/jpeg', 0.6);
+          this._thumbReady = true;
+        } catch (e) {}
+        if (this._thumbPending != null) { const t = this._thumbPending; this._thumbPending = null; this._thumbSeek(t); }
+      });
+    }
+    this._thumbVideo.src = this.objUrl;
+    this._thumbReady = false;
+  }
+
+  _thumbSeek(t) {
+    const tv = this._thumbVideo;
+    if (!tv || !isFinite(t)) return;
+    if (this._thumbBusy) { this._thumbPending = t; return; }
+    this._thumbBusy = true;
+    try { tv.currentTime = t; } catch (e) { this._thumbBusy = false; }
+  }
+
+  _thumbMove(ev) {
+    const seek = $('#seek', this.root);
+    const tip = $('#thumb', this.root);
+    const d = this.video.duration || 0;
+    if (!tip || !d) return;
+    const r = seek.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+    const t = ratio * d;
+    tip.hidden = false;
+    const x = Math.min(r.width - 92, Math.max(92, ev.clientX - r.left));
+    tip.style.left = x + 'px';
+    this._thumbLabel.textContent = fmtTime(t);
+    const last = this._thumbLast || 0;
+    if (Math.abs(t - last) > d / 400) { this._thumbLast = t; this._thumbSeek(t); }
+  }
+
+  _thumbHide() {
+    const tip = $('#thumb', this.root);
+    if (tip) tip.hidden = true;
   }
 
   /* ------------------------------ ui painting ------------------------------ */
@@ -510,7 +571,7 @@ export class Player {
 
   async detach(kind, screen) {
     if (this._detached) { try { this._detached.win.focus(); } catch (e) {} return; }
-    const cssUrl = new URL('styles.css?v=1', location.href).href;
+    const cssUrl = new URL('styles.css?v=2', location.href).href;
     let win = null;
     try {
       if (kind === 'pip' && 'documentPictureInPicture' in window) {

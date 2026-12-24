@@ -28,8 +28,9 @@ export function parseSubtitles(text) {
     const i = lines.findIndex((l) => l.includes('-->'));
     if (i < 0) continue;
     const [a, b] = lines[i].split('-->');
-    const start = toSec(a || '');
-    const end = toSec((b || '').split(/\s+/)[0] || '');
+    const start = toSec((a || '').trim());
+    const bTrim = (b || '').trim();
+    const end = toSec(bTrim.split(/\s+/)[0] || '');
     if (start == null || end == null || end <= start) continue;
     const txt = lines.slice(i + 1).map(clean).filter(Boolean).join('\n');
     if (!txt) continue;

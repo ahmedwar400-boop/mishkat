@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 1;
+const VERSION = 2;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = {
 const state = {
   items: [], queue: [], filter: 'all', sort: 'name', query: '',
   folder: '', demo: false, settings: { ...DEFAULT_SETTINGS }, favs: new Set(),
-  posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0,
+  posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0, albums: [],
 };
 
 const grid = $('#grid');
@@ -60,6 +60,8 @@ async function loadState() {
   if (s) Object.assign(state.settings, s);
   const favs = await kvGet('favs');
   if (Array.isArray(favs)) state.favs = new Set(favs);
+  const alb = await kvGet('albums');
+  if (Array.isArray(alb)) state.albums = alb.filter((a) => a && a.id && Array.isArray(a.items));
   const keys = await kvKeys();
   for (const k of keys) {
     if (typeof k === 'string' && k.startsWith('pos:')) {
@@ -82,6 +84,207 @@ function applyTheme() {
   $('#btnTheme').innerHTML = ICON[dark ? 'moon' : 'sun'];
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.content = dark ? '#0b1220' : '#efeae0';
+}
+
+/* ---------------------------------- albums ---------------------------------- */
+const ALBUM_KEYS = 'ABCDEGHIJKLMNOPQRSTUWXYZ'.split('');
+const albumState = { el: null };
+
+function freeKey() {
+  const used = new Set(state.albums.map((a) => a.key));
+  used.add('F'); used.add('V');
+  return ALBUM_KEYS.find((k) => !used.has(k)) || '';
+}
+
+function saveAlbums() {
+  kvSet('albums', state.albums);
+  renderChips();
+  renderAlbumsList();
+}
+
+function renderChips() {
+  const el = $('#chips');
+  if (!el) return;
+  const rows = [
+    { f: 'all', label: 'الكل' },
+    { f: 'fav', label: 'المفضلة', key: '★' },
+    { f: 'new', label: 'لسه ما اتفرجتش' },
+    { f: 'cont', label: 'مكمّل' },
+    ...state.albums.map((a) => ({ f: 'album:' + a.id, label: a.name, key: a.key })),
+  ];
+  el.innerHTML = rows.map((x) => `<button class="chip${state.filter === x.f ? ' on' : ''}" data-f="${esc(x.f)}">${esc(x.label)}${x.key ? `<span class="key">${esc(x.key)}</span>` : ''}</button>`).join('')
+    + '<button class="chip add" id="chipAddAlbum">＋ ألبوم</button>';
+  const add = $('#chipAddAlbum');
+  if (add) add.onclick = () => newAlbum();
+}
+
+function openAlbumSwitcher(anchor) {
+  closeAlbumMenu();
+  const m = document.createElement('div');
+  m.className = 'albmenu';
+  const h = document.createElement('h4');
+  h.textContent = 'الألبومات — ★';
+  m.appendChild(h);
+  const mk = (label, key, on, fn) => {
+    const b = document.createElement('button');
+    b.className = 'item';
+    b.innerHTML = `<span class="ck">${on ? '✓' : ''}</span><span>${esc(label)}</span><span class="k">${esc(key)}</span>`;
+    b.onclick = () => { closeAlbumMenu(); fn(); };
+    m.appendChild(b);
+  };
+  mk('المفضلة', '★', state.filter === 'fav', () => setFilter('fav'));
+  state.albums.forEach((a) => mk(a.name, a.key || '—', state.filter === 'album:' + a.id, () => setFilter('album:' + a.id)));
+  mk('كل الملفات', '', state.filter === 'all', () => setFilter('all'));
+  const add = document.createElement('button');
+  add.className = 'item';
+  add.innerHTML = '<span class="ck">＋</span><span>ألبوم جديد…</span>';
+  add.onclick = () => { closeAlbumMenu(); newAlbum(); };
+  m.appendChild(add);
+  document.body.appendChild(m);
+  const w = m.offsetWidth, hh = m.offsetHeight;
+  m.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
+  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 60)) + 'px';
+  albumState.el = m;
+  setTimeout(() => document.addEventListener('pointerdown', albumOutside), 10);
+}
+
+function setFilter(f) {
+  state.filter = f;
+  renderChips();
+  render();
+}
+
+function newAlbum() {
+  askText({ title: 'ألبوم جديد', placeholder: 'اسم الألبوم', ok: 'إنشاء' }, (name) => {
+    if (!name) return;
+    const key = freeKey();
+    const alb = { id: 'alb-' + Date.now().toString(36), name, key, items: [] };
+    state.albums.push(alb);
+    state.filter = 'album:' + alb.id;
+    saveAlbums();
+    render();
+    toast(`عملت ألبوم «${name}»${key ? ' — حرفه ' + key : ''}`);
+  });
+}
+
+function openAlbumMenu(item, anchor) {
+  closeAlbumMenu();
+  const m = document.createElement('div');
+  m.className = 'albmenu';
+  const h = document.createElement('h4');
+  h.textContent = `ضيف «${item.title}» لألبوم`;
+  m.appendChild(h);
+  if (!state.albums.length) {
+    const p = document.createElement('div');
+    p.className = 'item';
+    p.textContent = 'مفيش ألبومات لسه — اعمل واحد';
+    m.appendChild(p);
+  }
+  state.albums.forEach((a) => {
+    const b = document.createElement('button');
+    b.className = 'item';
+    const on = a.items.includes(item.id);
+    b.innerHTML = `<span class="ck">${on ? '✓' : ''}</span><span>${esc(a.name)}</span><span class="k">${esc(a.key || '')}</span>`;
+    b.onclick = () => { toggleInAlbum(a, item); closeAlbumMenu(); };
+    m.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.className = 'item';
+  add.innerHTML = '<span class="ck">＋</span><span>ألبوم جديد…</span>';
+  add.onclick = () => { closeAlbumMenu(); newAlbum(); };
+  m.appendChild(add);
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.max(10, Math.min(window.innerWidth - m.offsetWidth - 10, r.left - m.offsetWidth / 2 + r.width / 2)) + 'px';
+  m.style.top = Math.min(window.innerHeight - m.offsetHeight - 10, r.bottom + 8) + 'px';
+  albumState.el = m;
+  setTimeout(() => document.addEventListener('pointerdown', albumOutside), 10);
+}
+
+function albumOutside(ev) {
+  if (albumState.el && !albumState.el.contains(ev.target)) closeAlbumMenu();
+}
+
+function closeAlbumMenu() {
+  if (albumState.el) { albumState.el.remove(); albumState.el = null; }
+  document.removeEventListener('pointerdown', albumOutside);
+}
+
+function toggleInAlbum(album, item) {
+  const i = album.items.indexOf(item.id);
+  if (i >= 0) album.items.splice(i, 1);
+  else album.items.push(item.id);
+  saveAlbums();
+  render();
+  toast(i >= 0 ? `شلته من «${album.name}»` : `ضفته في «${album.name}»`);
+}
+
+function renderAlbumsList() {
+  const el = $('#albList');
+  if (!el) return;
+  el.innerHTML = '';
+  if (!state.albums.length) {
+    el.innerHTML = '<p class="hint">مفيش ألبومات. اعمل واحد وحدد له حرف يفتحه.</p>';
+    return;
+  }
+  state.albums.forEach((a) => {
+    const row = document.createElement('div');
+    row.className = 'albrow';
+    const name = document.createElement('input');
+    name.type = 'text'; name.value = a.name; name.title = 'اسم الألبوم';
+    name.onchange = () => { a.name = name.value.trim() || a.name; saveAlbums(); render(); };
+    const sel = document.createElement('select');
+    ['', ...ALBUM_KEYS].forEach((k) => {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = k || '—';
+      if (k === a.key) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.onchange = () => {
+      const dup = state.albums.find((x) => x.id !== a.id && x.key === sel.value && sel.value);
+      if (dup) { toast(`الحرف ${sel.value} مستخدم في «${dup.name}»`); sel.value = a.key; return; }
+      a.key = sel.value;
+      saveAlbums();
+    };
+    const del = document.createElement('button');
+    del.textContent = 'حذف';
+    del.onclick = () => confirmBox('حذف ألبوم', `تحذف «${a.name}»؟ الملفات نفسها مش هتتأثر.`, 'احذف', () => {
+      state.albums = state.albums.filter((x) => x.id !== a.id);
+      if (state.filter === 'album:' + a.id) state.filter = 'all';
+      saveAlbums();
+      render();
+      toast('اتحذف الألبوم');
+    });
+    row.append(name, sel, del);
+    el.appendChild(row);
+  });
+}
+
+/* ---------------------------------- modal helpers ---------------------------------- */
+function askText({ title, value = '', placeholder = '', ok = 'حفظ' }, cb) {
+  const m = $('#modal'), sheet = $('#modalSheet');
+  sheet.innerHTML = `<h3>${esc(title)}</h3>
+    <input type="text" id="askInput" value="${esc(value)}" placeholder="${esc(placeholder)}">
+    <div class="row"><button class="btn" id="askCancel">إلغاء</button><button class="btn primary" id="askOk">${esc(ok)}</button></div>`;
+  m.hidden = false;
+  const inp = $('#askInput');
+  inp.focus(); inp.select();
+  const close = () => { m.hidden = true; };
+  $('#askCancel').onclick = close;
+  $('#askOk').onclick = () => { const v = inp.value.trim(); close(); cb(v); };
+  inp.onkeydown = (e) => {
+    if (e.key === 'Enter') { const v = inp.value.trim(); close(); cb(v); }
+    if (e.key === 'Escape') close();
+  };
+}
+
+function confirmBox(title, text, ok, cb) {
+  const m = $('#modal'), sheet = $('#modalSheet');
+  sheet.innerHTML = `<h3>${esc(title)}</h3><p>${esc(text)}</p>
+    <div class="row"><button class="btn" id="cfNo">إلغاء</button><button class="btn primary" id="cfYes">${esc(ok)}</button></div>`;
+  m.hidden = false;
+  $('#cfNo').onclick = () => { m.hidden = true; };
+  $('#cfYes').onclick = () => { m.hidden = true; cb(); };
 }
 
 /* ---------------------------------- positions / favourites ---------------------------------- */
@@ -237,7 +440,7 @@ function pumpPosters() {
 }
 
 async function probe(item) {
-  const cacheKey = 'meta:' + item.id;
+  const cacheKey = 'meta2:' + item.id;
   const cached = await kvGet(cacheKey);
   const stamp = (item.size || 0) + ':' + (item.mtime || 0);
   if (cached && cached.stamp === stamp) {
@@ -261,11 +464,24 @@ async function probe(item) {
       v.currentTime = Math.min(Math.max((out.duration || 10) * 0.22, 1), 45);
       await once(v, 'seeked', 12000);
       const c = document.createElement('canvas');
-      const w = 480, h = Math.round(w * ((v.videoHeight / v.videoWidth) || 0.5625));
-      c.width = w; c.height = h;
+      const W = 480, H = 720;
+      c.width = W; c.height = H;
       const g = c.getContext('2d');
-      g.drawImage(v, 0, 0, w, h);
-      out.poster = c.toDataURL('image/jpeg', 0.74);
+      const vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
+      const sc = Math.max(W / vw, H / vh);
+      g.save();
+      try { g.filter = 'blur(26px) brightness(0.5)'; } catch (e) {}
+      g.drawImage(v, (W - vw * sc) / 2, (H - vh * sc) / 2, vw * sc, vh * sc);
+      g.restore();
+      const fh = Math.round(W * vh / vw);
+      g.drawImage(v, 0, Math.round((H - fh) / 2), W, fh);
+      const grd = g.createLinearGradient(0, 0, 0, H);
+      grd.addColorStop(0, 'rgba(0,0,0,.42)');
+      grd.addColorStop(.4, 'rgba(0,0,0,0)');
+      grd.addColorStop(1, 'rgba(0,0,0,.55)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, W, H);
+      out.poster = c.toDataURL('image/jpeg', 0.76);
       state.posters.set(item.id, out.poster);
     } catch (e) { /* no frame */ }
   } catch (e) {
@@ -316,6 +532,11 @@ function visibleItems() {
   if (state.filter === 'fav') list = list.filter((i) => state.favs.has(i.id));
   if (state.filter === 'new') list = list.filter((i) => { const p = state.posCache.get(i.id); return !p || (!p.done && p.t < 5); });
   if (state.filter === 'cont') list = list.filter((i) => { const p = state.posCache.get(i.id); return p && !p.done && p.t > 5; });
+  if (state.filter.startsWith('album:')) {
+    const alb = state.albums.find((a) => a.id === state.filter.slice(6));
+    const ids = new Set(alb ? alb.items : []);
+    list = list.filter((i) => ids.has(i.id));
+  }
   if (state.query) {
     const q = state.query.trim().toLowerCase();
     list = list.filter((i) => i.title.toLowerCase().includes(q) || i.name.toLowerCase().includes(q));
@@ -374,16 +595,19 @@ function cardEl(item, list, i) {
   const pos = state.posCache.get(item.id);
   const pct = pos && pos.d ? Math.min(100, (pos.t / pos.d) * 100) : 0;
   const fav = state.favs.has(item.id);
+  const inAlbums = state.albums.some((a) => a.items.includes(item.id));
   el.innerHTML = `
     <div class="poster">
       <div class="ph"></div>
       <span class="badge">${esc((item.ext || '').toUpperCase())}</span>
       <button class="fav${fav ? ' on' : ''}" title="مفضلة">${ICON[fav ? 'starOn' : 'star']}</button>
+      <button class="alb${inAlbums ? ' has' : ''}" title="ضيف لألبوم">${inAlbums ? '✓' : '＋'}</button>
       <div class="play"><i>${ICON.play}</i></div>
       <div class="prog"><i style="width:${pct}%"></i></div>
     </div>
     <div class="meta"><h3>${esc(item.title)}</h3><p>${infoLine(item)}</p></div>`;
   el.querySelector('.fav').addEventListener('click', (ev) => { ev.stopPropagation(); favourites.toggle(item.id); });
+  el.querySelector('.alb').addEventListener('click', (ev) => { ev.stopPropagation(); openAlbumMenu(item, ev.currentTarget); });
   el.addEventListener('click', () => openAt(list, i));
   el.addEventListener('focus', () => { state.focusIdx = i; });
   if (item.coverUrl) {
@@ -474,6 +698,13 @@ document.addEventListener('keydown', (e) => {
   const wallOpen = document.body.classList.contains('wall-open');
   if (player.isOpen && !wallOpen) return;
   if (!player.isOpen && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); toggleWall(); return; }
+  if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); openAlbumSwitcher(); return; }
+  if (!player.isOpen && e.key.length === 1 && /[a-z]/i.test(e.key)) {
+    const K = e.key.toUpperCase();
+    const alb = state.albums.find((a) => a.key === K);
+    if (alb) { e.preventDefault(); setFilter(state.filter === 'album:' + alb.id ? 'all' : 'album:' + alb.id); return; }
+    if (K === 'F') { e.preventDefault(); setFilter(state.filter === 'fav' ? 'all' : 'fav'); return; }
+  }
   if (!player.isOpen && e.key === 'Escape' && wallOpen) { toggleWall(false); return; }
   if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -515,7 +746,7 @@ function bindDrawer() {
   $('#setFast').onchange = (e) => set('fast', e.target.value);
 
   $('#btnClearPos').onclick = async () => { await kvDelPrefix('pos:'); state.posCache.clear(); render(); toast('امسحت مواضع التوقف'); };
-  $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
+  $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta2:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
   $('#btnForget').onclick = async () => { await kvDel('handle:root'); state.items = []; render(); toast('نسيت الفولدر'); };
 
   $('#btnSettings').onclick = () => { $('#drawer').hidden = false; };
@@ -577,11 +808,13 @@ async function init() {
   $('#q').oninput = (e) => { state.query = e.target.value; render(); };
   $('#sort').onchange = (e) => { state.sort = e.target.value; render(); };
   $('#chips').addEventListener('click', (e) => {
-    const b = e.target.closest('.chip'); if (!b) return;
-    $$('.chip', $('#chips')).forEach((c) => c.classList.toggle('on', c === b));
-    state.filter = b.dataset.f;
-    render();
+    const b = e.target.closest('.chip'); if (!b || !b.dataset.f) return;
+    setFilter(b.dataset.f);
   });
+  renderChips();
+  renderAlbumsList();
+  const bna = $('#btnNewAlbum');
+  if (bna) bna.onclick = () => newAlbum();
   $('#btnTheme').onclick = () => {
     const cur = document.documentElement.dataset.theme === 'day' ? 'day' : 'night';
     state.settings.theme = cur === 'day' ? 'night' : 'day';

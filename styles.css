@@ -1,3 +1,4 @@
+[hidden]{display:none !important}
 /* ===== المِشكاة — مشغّل الوسائط ===== */
 :root{
   --bg:#080c14; --bg2:#0b1220; --panel:#0f1828; --panel2:#16223a;
@@ -323,3 +324,58 @@ html[data-theme="day"] body.wall-open #wall{background:rgba(247,243,234,.95)}
   padding:7px 14px; border-radius:999px; box-shadow:0 8px 24px rgba(0,0,0,.4)}
 body.wall-open .wallhint{display:block}
 body.wall-open .top{position:sticky;top:0}
+
+/* ---------- seek hover thumbnail ---------- */
+.seek-track{position:relative}
+.thumb{
+  position:absolute; bottom:30px; transform:translateX(-50%); z-index:14;
+  background:#000; border-radius:10px; overflow:hidden; pointer-events:none;
+  box-shadow:0 10px 28px rgba(0,0,0,.6); border:1px solid rgba(255,255,255,.18);
+  width:184px;
+}
+.thumb img{width:184px;height:104px;object-fit:cover;display:block;background:#111}
+.thumb span{
+  position:absolute; bottom:5px; left:50%; transform:translateX(-50%);
+  font-size:11.5px; font-variant-numeric:tabular-nums; background:rgba(0,0,0,.72);
+  color:#fff; padding:1px 7px; border-radius:6px;
+}
+
+/* ---------- albums ---------- */
+.chip .key{
+  display:inline-grid; place-items:center; min-width:18px; height:18px; margin-inline-start:6px;
+  padding:0 4px; border-radius:5px; background:rgba(255,255,255,.14); font-size:11px; font-weight:800;
+  border:1px solid rgba(255,255,255,.18)
+}
+.chip.on .key{background:rgba(0,0,0,.18); border-color:rgba(0,0,0,.25)}
+html[data-theme="day"] .chip .key{background:rgba(0,0,0,.08); border-color:rgba(0,0,0,.12)}
+.chip.add{color:var(--gold); border-style:dashed}
+.poster .alb{
+  position:absolute; top:45px; inset-inline-end:7px; width:32px; height:32px; border-radius:50%;
+  border:none; background:rgba(8,12,20,.6); color:#dfe7f4; display:grid; place-items:center;
+  cursor:pointer; opacity:0; transition:.15s; backdrop-filter:blur(4px); z-index:3; font-size:17px; line-height:1
+}
+.card:hover .alb{opacity:1}
+.poster .alb.has{opacity:1; color:#20180a; background:rgba(226,188,102,.9)}
+.albmenu{
+  position:fixed; z-index:250; min-width:250px; max-width:320px; background:var(--panel);
+  border:1px solid var(--line); border-radius:14px; padding:8px; box-shadow:0 20px 50px rgba(0,0,0,.55)
+}
+.albmenu h4{margin:6px 8px 8px; font-size:12px; color:var(--dim)}
+.albmenu .item{
+  display:flex; align-items:center; gap:9px; width:100%; padding:9px 10px; border:none; background:transparent;
+  color:var(--txt); font-size:13.5px; border-radius:9px; cursor:pointer; text-align:start
+}
+.albmenu .item:hover{background:var(--panel2)}
+.albmenu .item .k{margin-inline-start:auto; font-size:11px; color:var(--dim); border:1px solid var(--line); border-radius:5px; padding:0 5px}
+.albmenu .item .ck{width:16px; text-align:center; color:var(--gold)}
+.modal input[type=text]{
+  width:100%; padding:11px 13px; border-radius:11px; border:1px solid var(--line);
+  background:var(--bg2); color:var(--txt); font-size:15px; font-family:inherit; margin-bottom:14px
+}
+.modal select{
+  padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg2);color:var(--txt);font-size:14px
+}
+.albrow{display:flex; align-items:center; gap:8px; margin:8px 0}
+.albrow input[type=text]{flex:1; padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--bg2); color:var(--txt); font-size:13px; font-family:inherit}
+.albrow button{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:6px 9px;cursor:pointer;font-size:12px}
+.albrow button:hover{color:#e08f7a;border-color:#e08f7a}
