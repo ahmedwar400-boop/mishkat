@@ -1,4 +1,4 @@
-const V = 40;
+const V = 41;
 const CACHE = 'mishkat-v' + V;
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'version.json',

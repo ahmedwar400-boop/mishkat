@@ -1,8 +1,8 @@
-import { ICON } from './icons.js?v=40';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=40';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=40';
+import { ICON } from './icons.js?v=41';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=41';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=41';
 
-const VERSION = 40;
+const VERSION = 41;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -12,7 +12,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const DEFAULT_SETTINGS = {
-  theme: 'night', subSize: 46, subBottom: 9, subBg: 85, subColor: '#ffffff', subOn: true,
+  theme: 'night', showCovers: true, subSize: 46, subBottom: 9, subBg: 85, subColor: '#ffffff', subOn: true,
   autoNext: true, maxBoost: 300, boost: 100, resumeMode: 'auto', fast: '1', view: 'carousel', keyBadges: false, carouselCount: 5,
 };
 
@@ -494,6 +494,7 @@ const KEYS_WALL = [
   ['← →', 'تنقّل بين الأغلفة'],
   ['Enter أو Space', 'تشغيل الغلاف اللي في النص'],
   ['عجلة الماوس', 'الغلاف اللي بعده / اللي قبله'],
+  ['C', 'إظهار / إخفاء الأغلفة'],
   ['*', 'الألبوم الخاص'],
   ['-', 'إخفاء الألبوم الخاص'],
   ['؟', 'قائمة الاختصارات دي'],
@@ -884,7 +885,11 @@ function render() {
 function renderTabs() {
   $$('#tabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === state.tab));
   const ns = $('#navSel');
-  if (ns && ns.value !== state.tab) ns.value = state.tab;
+  if (ns) {
+    const known = !!ns.querySelector(`option[value="${state.tab}"]`);
+    if (known && ns.value !== state.tab) ns.value = state.tab;
+    if (!known) ns.value = 'viewers';
+  }
   const chips = $('#chips');
   if (chips) chips.style.display = state.tab === 'doors' ? '' : 'none';
 }
@@ -976,6 +981,18 @@ function renderList(list) {
     r.onclick = () => openAt(list, i);
     lv.appendChild(r);
   });
+}
+
+function applyCovers() {
+  document.body.classList.toggle('nocovers', !state.settings.showCovers);
+  const cb = $('#setCovers');
+  if (cb) cb.checked = !!state.settings.showCovers;
+}
+function toggleCovers() {
+  state.settings.showCovers = !state.settings.showCovers;
+  saveSettings();
+  applyCovers();
+  toast(state.settings.showCovers ? 'الأغلفة ظهرت' : 'الأغلفة اتخفت');
 }
 
 function setTab(t) {
@@ -1148,6 +1165,7 @@ document.addEventListener('keydown', (e) => {
   const wallOpen = document.body.classList.contains('wall-open');
   if (typing && e.key !== 'Escape') return;          // letters belong to the search box
   if (player.isOpen && !wallOpen) return;
+  if (k === 'c') { e.preventDefault(); toggleCovers(); return; }
   if (!player.isOpen && k === 'v') { e.preventDefault(); toggleWall(); return; }
   if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); revealPrivate(true); return; }
   if (!player.isOpen && state.view === 'carousel' && (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Enter' || k === ' ')) {
@@ -1215,7 +1233,11 @@ function bindDrawer() {
   const cc = $('#setCarCount');
   if (cc) { cc.value = String(s.carouselCount || 5); cc.onchange = (e) => { set('carouselCount', Number(e.target.value)); render(); }; }
   const sv = $('#setView');
-  if (sv) { sv.value = s.view || 'carousel'; sv.onchange = (e) => { set('view', e.target.value); if (state.tab === 'viewers') { state.view = e.target.value; render(); } }; }
+  if (sv) { sv.value = s.view || 'carousel';
+    const cv = $('#setCovers');
+    if (cv) { cv.checked = !!s.showCovers; cv.onchange = () => { state.settings.showCovers = cv.checked; saveSettings(); applyCovers(); }; }
+    const bg = $('#btnCoversGrid');
+    if (bg) bg.onclick = () => { $('#drawer').hidden = true; setTab('viewers'); state.view = 'grid'; render(); }; sv.onchange = (e) => { set('view', e.target.value); if (state.tab === 'viewers') { state.view = e.target.value; render(); } }; }
 
   $('#btnClearPos').onclick = async () => { await kvDelPrefix('pos:'); state.posCache.clear(); render(); toast('امسحت مواضع التوقف'); };
   $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta4:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
@@ -1270,6 +1292,7 @@ async function restoreFolder() {
 async function init() {
   await loadState();
   applyTheme();
+  applyCovers();
   bindDrawer();
   $$('[data-icon]').forEach((el) => { const n = el.dataset.icon; if (ICON[n]) el.innerHTML = ICON[n]; });
   $('#btnTheme').innerHTML = ICON[document.documentElement.dataset.theme === 'day' ? 'sun' : 'moon'];

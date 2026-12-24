@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=40">
+<link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body>
 
@@ -24,7 +24,6 @@
     <option value="viewers">المستعرضون</option>
     <option value="doors">الأبواب</option>
     <option value="fav">المفضلة</option>
-    <option value="covers">الأغلفة</option>
     <option value="files">الملفات</option>
     <option value="queue">قائمة</option>
   </select>
@@ -168,6 +167,12 @@
   </div>
 
   <div class="sec">
+    <h4>الأغلفة</h4>
+    <div class="field"><label class="switch"><input type="checkbox" id="setCovers"><span>الأغلفة ظاهرة (زرار C بيخفيها ويظهرها)</span></label></div>
+    <div class="field"><button class="btn wide" id="btnCoversGrid" type="button"><span data-icon="grid"></span> افتح شبكة الأغلفة</button></div>
+  </div>
+
+  <div class="sec">
     <h4>طريقة العرض</h4>
     <div class="field"><label class="switch"><input type="checkbox" id="setKeyBadges"><span>إظهار حروف المفاتيح على الأغلفة</span></label></div>
     <div class="field"><label>شكل المكتبة</label>
@@ -240,6 +245,6 @@
 <div id="toast" class="toast"></div>
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
-<script type="module" src="js/app.js?v=40"></script>
+<script type="module" src="js/app.js?v=41"></script>
 </body>
 </html>

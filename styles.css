@@ -543,3 +543,10 @@ html[data-theme="day"] kbd{background:rgba(0,0,0,.06);border-color:rgba(0,0,0,.1
   backdrop-filter:blur(10px); box-shadow:0 14px 40px rgba(0,0,0,.45); padding:12px 16px;
 }
 .pbar.top{background:linear-gradient(180deg, rgba(0,0,0,.62), transparent)}
+
+/* ---------- covers on / off ---------- */
+body.nocovers .cslide img,
+body.nocovers .card img,
+body.nocovers .lrow img.lp{opacity:0 !important}
+body.nocovers .cslide{background:linear-gradient(160deg,var(--panel2),var(--panel))}
+body.nocovers .card{background:linear-gradient(160deg,var(--panel2),var(--panel))}

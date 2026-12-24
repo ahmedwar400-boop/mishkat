@@ -26,5 +26,6 @@ export const ICON = {
   flip: s('<path d="M11 3v18H3V3zm2 0h8v18h-8zm1.8 2v14h4.4V5z"/>'),
   kbd: s('<path d="M3 6h18v12H3zm2 2v8h14V8z"/><path d="M6 9.5h2v1.5H6zM9.5 9.5h2v1.5h-2zM13 9.5h2v1.5h-2zM16.5 9.5h2v1.5h-2zM6 12.5h2V14H6zM9.5 12.5h6V14h-6zM16.5 12.5h2V14h-2z" opacity=".9"/>'),
   more: s('<path d="M12 5.2a1.9 1.9 0 110 3.8 1.9 1.9 0 010-3.8zM12 10.1a1.9 1.9 0 110 3.8 1.9 1.9 0 010-3.8zM12 15a1.9 1.9 0 110 3.8 1.9 1.9 0 010-3.8z"/>'),
+  grid: s('<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'),
   restart: s('<path d="M12 5V2L7 6l5 4V7a5 5 0 11-5 5H5a7 7 0 107-7z"/>'),
 };
