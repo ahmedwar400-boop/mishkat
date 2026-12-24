@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 29;
+const VERSION = 30;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -703,16 +703,11 @@ async function probe(item) {
       const fh = Math.round(W * vh / vw);
       const fy = Math.round((H - fh) * 0.34);
       g.drawImage(v, 0, fy, W, fh);
-      const fadeTop = g.createLinearGradient(0, fy - 26, 0, fy + 24);
-      fadeTop.addColorStop(0, 'rgba(7,10,17,.85)');
-      fadeTop.addColorStop(1, 'rgba(7,10,17,0)');
-      g.fillStyle = fadeTop;
-      g.fillRect(0, fy - 26, W, 50);
-      const fadeBot = g.createLinearGradient(0, fy + fh - 90, 0, fy + fh + 6);
+      const fadeBot = g.createLinearGradient(0, fy + fh - 34, 0, fy + fh + 2);
       fadeBot.addColorStop(0, 'rgba(7,10,17,0)');
-      fadeBot.addColorStop(1, 'rgba(7,10,17,.98)');
+      fadeBot.addColorStop(1, 'rgba(7,10,17,.97)');
       g.fillStyle = fadeBot;
-      g.fillRect(0, fy + fh - 90, W, 96);
+      g.fillRect(0, fy + fh - 34, W, 38);
       const grd = g.createLinearGradient(0, fy + fh - 40, 0, H);
       grd.addColorStop(0, 'rgba(7,10,17,0)');
       grd.addColorStop(.45, 'rgba(7,10,17,.82)');
