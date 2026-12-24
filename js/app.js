@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 22;
+const VERSION = 23;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -747,10 +747,7 @@ function paintCard(item) {
   }
   const p = el.querySelector('.meta p');
   if (p) p.innerHTML = infoLine(item);
-  if (state.view === 'carousel' && state.queue.length) {
-    const it = state.queue[state.sel];
-    if (it && it.id === item.id) renderCarousel(state.queue);
-  }
+  if (state.view === 'carousel' && state.queue.length) renderCarousel(state.queue);
   if (item.supported === false) {
     el.classList.add('unsupported');
     const b = el.querySelector('.badge');
