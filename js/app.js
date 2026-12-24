@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 18;
+const VERSION = 19;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -862,6 +862,22 @@ function renderCarousel(list) {
     b.className = 'cbadge';
     b.textContent = (it.ext || '').toUpperCase();
     d.appendChild(b);
+    const hkRec = state.hotkeys.find((h) => h.kind === 'item' && h.id === it.id);
+    if (hkRec) {
+      const k = document.createElement('span');
+      k.className = 'ckey';
+      k.textContent = hkRec.key;
+      k.title = `الزرار ${hkRec.key} بيشغّل الفيلم ده`;
+      d.appendChild(k);
+    }
+    if (i === state.sel) {
+      const bind = document.createElement('button');
+      bind.className = 'cbind';
+      bind.title = 'اربط زرار للفيلم ده';
+      bind.textContent = '⌨';
+      bind.onclick = (ev) => { ev.stopPropagation(); bindHotkey('item', it.id, it.title); };
+      d.appendChild(bind);
+    }
     d.onclick = () => {
       if (i === state.sel) openAt(list, i);
       else { state.sel = i; render(); }
@@ -1029,9 +1045,9 @@ document.addEventListener('keydown', (e) => {
   if (player.isOpen && !wallOpen) return;
   if (!player.isOpen && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); toggleWall(); return; }
   if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); revealPrivate(true); return; }
-  if (!player.isOpen && state.view === 'carousel' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter')) {
+  if (!player.isOpen && state.view === 'carousel' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ')) {
     e.preventDefault();
-    if (e.key === 'Enter') { openAt(state.queue, state.sel); return; }
+    if (e.key === 'Enter' || e.key === ' ') { openAt(state.queue, state.sel); return; }
     const n = state.queue.length;
     if (n) state.sel = e.key === 'ArrowLeft' ? (state.sel + 1) % n : ((state.sel - 1) % n + n) % n;
     render();
