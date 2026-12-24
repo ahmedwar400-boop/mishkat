@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 2;
+const VERSION = 3;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -705,7 +705,11 @@ document.addEventListener('keydown', (e) => {
     if (alb) { e.preventDefault(); setFilter(state.filter === 'album:' + alb.id ? 'all' : 'album:' + alb.id); return; }
     if (K === 'F') { e.preventDefault(); setFilter(state.filter === 'fav' ? 'all' : 'fav'); return; }
   }
-  if (!player.isOpen && e.key === 'Escape' && wallOpen) { toggleWall(false); return; }
+  if (!player.isOpen && (e.key === '-' || e.key === 'Subtract')) { e.preventDefault(); closeAlbumMenu(); return; }
+  if (!player.isOpen && e.key === 'Escape') {
+    if (albumState.el) { closeAlbumMenu(); return; }
+    if (wallOpen) { toggleWall(false); return; }
+  }
   if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     if (!document.activeElement || !grid.contains(document.activeElement)) {
