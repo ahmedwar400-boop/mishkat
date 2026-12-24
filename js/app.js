@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 30;
+const VERSION = 31;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -703,11 +703,12 @@ async function probe(item) {
       const fh = Math.round(W * vh / vw);
       const fy = Math.round((H - fh) * 0.34);
       g.drawImage(v, 0, fy, W, fh);
-      const fadeBot = g.createLinearGradient(0, fy + fh - 34, 0, fy + fh + 2);
-      fadeBot.addColorStop(0, 'rgba(7,10,17,0)');
-      fadeBot.addColorStop(1, 'rgba(7,10,17,.97)');
-      g.fillStyle = fadeBot;
-      g.fillRect(0, fy + fh - 34, W, 38);
+      const below = H - (fy + fh);
+      const grad = g.createLinearGradient(0, fy + fh, 0, H);
+      grad.addColorStop(0, 'rgba(7,10,17,.86)');
+      grad.addColorStop(1, 'rgba(7,10,17,.99)');
+      g.fillStyle = grad;
+      g.fillRect(0, fy + fh, W, below);
       const grd = g.createLinearGradient(0, fy + fh - 40, 0, H);
       grd.addColorStop(0, 'rgba(7,10,17,0)');
       grd.addColorStop(.45, 'rgba(7,10,17,.82)');
