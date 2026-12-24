@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=39">
+<link rel="stylesheet" href="styles.css?v=40">
 </head>
 <body>
 
@@ -19,7 +19,17 @@
     <img src="icons/icon-192.png" alt="" class="logo">
     <div class="brand-txt"><b>المِشكاة</b><span>مشغّل الوسائط</span></div>
   </div>
-  <nav class="tabs" id="tabs">
+
+  <select id="navSel" class="btn-sel navsel" title="القسم">
+    <option value="viewers">المستعرضون</option>
+    <option value="doors">الأبواب</option>
+    <option value="fav">المفضلة</option>
+    <option value="covers">الأغلفة</option>
+    <option value="files">الملفات</option>
+    <option value="queue">قائمة</option>
+  </select>
+
+  <nav class="tabs" id="tabs" hidden>
     <button class="tab on" data-tab="viewers">المستعرضون</button>
     <button class="tab" data-tab="doors">الأبواب</button>
     <button class="tab" data-tab="fav">المفضلة</button>
@@ -27,21 +37,27 @@
     <button class="tab" data-tab="files">الملفات</button>
     <button class="tab" data-tab="queue">قائمة</button>
   </nav>
+
   <div class="tools">
-    <span class="sortlbl">فرز:</span>
-    <select id="sort" class="btn-sel" title="الترتيب">
-      <option value="name">الاسم</option>
-      <option value="recent">الأحدث</option>
-      <option value="duration">المدة</option>
-      <option value="size">الحجم</option>
-      <option value="watched">اللي شفته</option>
-    </select>
-    <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="دوّر على فيلم…" autocomplete="off"></label>
+    <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="دوّر…" autocomplete="off"></label>
     <span class="count" id="count"></span>
     <button id="btnFolder" class="btn primary"><span data-icon="folder"></span> فولدر</button>
-    <button id="btnKeys" class="btn icon" title="الاختصارات (؟)"><span data-icon="kbd"></span></button>
-    <button id="btnTheme" class="btn icon" title="نهار / ليل"><span data-icon="moon"></span></button>
-    <button id="btnSettings" class="btn icon" title="الإعدادات"><span data-icon="gear"></span></button>
+    <button id="btnMore" class="btn icon" title="المزيد"><span data-icon="more"></span></button>
+  </div>
+
+  <div class="morepanel" id="wallMore" hidden>
+    <div class="mrow"><label>فرز</label>
+      <select id="sort" class="btn-sel" title="الترتيب">
+        <option value="name">الاسم</option>
+        <option value="recent">الأحدث</option>
+        <option value="duration">المدة</option>
+        <option value="size">الحجم</option>
+        <option value="watched">اللي شفته</option>
+      </select>
+    </div>
+    <button id="btnTheme" class="btn wide"><span data-icon="moon"></span> نهار / ليل</button>
+    <button id="btnKeys" class="btn wide"><span data-icon="kbd"></span> الاختصارات</button>
+    <button id="btnSettings" class="btn wide"><span data-icon="gear"></span> الإعدادات</button>
   </div>
 </header>
 
@@ -77,7 +93,7 @@
   </div>
 </section>
 
-<footer class="foot"><span id="libInfo"></span><span class="keysline"><b>V</b> المستعرض · <b>Enter</b> تشغيل · <b>← →</b> تنقّل · <b>عجلة الماوس</b> تبدّل · <b>؟</b> الاختصارات</span></footer>
+<footer class="foot"><span id="libInfo"></span></footer>
 <div class="wallhint" id="wallHint">اضغط <b>V</b> أو <b>Esc</b> ترجع للفيلم</div>
 </div>
 
@@ -93,7 +109,7 @@
   <div class="pbar top">
     <button id="pBack" class="btn icon" title="رجوع"><span data-icon="back"></span></button>
     <div class="ptitle"><b id="pName">—</b><span id="pMeta"></span></div>
-    <button id="pFav" class="btn icon" title="مفضلة"><span data-icon="star"></span></button>
+    <button id="pFav" class="btn icon mini-hide" title="مفضلة"><span data-icon="star"></span></button>
     <button id="pFullTop" class="btn icon" title="ملء الشاشة"><span data-icon="full"></span></button>
   </div>
 
@@ -121,7 +137,7 @@
           <span id="volTxt">100%</span>
         </div>
       </div>
-      <div class="grp">
+      <div class="grp mini-hide">
         <button id="pSpeed" class="btn pill">1×</button>
         <button id="pSubs" class="btn pill"><span data-icon="subs"></span> ترجمة</button>
         <button id="pScreen" class="btn pill"><span data-icon="screen"></span> شاشة تانية</button>
@@ -129,6 +145,9 @@
         <button id="pFlip" class="btn icon" title="مرايا (H)"><span data-icon="flip"></span></button>
         <button id="pPip" class="btn icon" title="نافذة عائمة"><span data-icon="pip"></span></button>
         <button id="pFull" class="btn icon" title="ملء الشاشة"><span data-icon="full"></span></button>
+      </div>
+      <div class="grp">
+        <button id="pMore" class="btn icon" title="المزيد"><span data-icon="more"></span></button>
       </div>
     </div>
   </div>
@@ -221,6 +240,6 @@
 <div id="toast" class="toast"></div>
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
-<script type="module" src="js/app.js?v=39"></script>
+<script type="module" src="js/app.js?v=40"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import { ICON } from './icons.js?v=39';
-import { parseSubtitles, SubtitleView } from './subs.js?v=39';
+import { ICON } from './icons.js?v=40';
+import { parseSubtitles, SubtitleView } from './subs.js?v=40';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -91,6 +91,8 @@ export class Player {
     const ft = $('#pFullTop', this.root);
     if (ft) ft.onclick = () => this.toggleFull();
     $('#pPip', this.root).onclick = () => this.nativePip();
+    const mb = $('#pMore', this.root);
+    if (mb) mb.onclick = () => this.moreMenu(mb);
     const rb = $('#pRot', this.root); if (rb) rb.onclick = () => this.rotate(90);
     const fb = $('#pFlip', this.root); if (fb) fb.onclick = () => this.toggleFlip();
     $('#pScreen', this.root).onclick = (e) => this.screenMenu(e.currentTarget);
@@ -611,9 +613,25 @@ export class Player {
       const h = document.createElement('h4'); h.textContent = 'سرعة التشغيل'; m.appendChild(h);
       SPEEDS.forEach((s) => this._item(m, s === 1 ? 'عادي (1×)' : s + '×', () => {
         this.video.playbackRate = s;
-        $('#pSpeed', this.root).textContent = s === 1 ? '1×' : s + '×';
+        const sp = $('#pSpeed', this.root); if (sp) sp.textContent = s === 1 ? '1×' : s + '×';
         this.closeMenu();
       }, { on: Math.abs(this.video.playbackRate - s) < 0.01 }));
+    });
+  }
+
+  moreMenu(anchor) {
+    this._menu(anchor, (m) => {
+      const h = document.createElement('h4'); h.textContent = 'خيارات'; m.appendChild(h);
+      this._item(m, 'الترجمة', () => { const b = $('#pSubs', this.root); this.subsMenu(b); }, { icon: ICON.subs, on: this.subOn });
+      this._item(m, 'سرعة التشغيل', () => { const b = $('#pSpeed', this.root); this.speedMenu(b); }, { icon: ICON.play, hint: (this.video.playbackRate || 1) + '×' });
+      this._item(m, 'شاشة تانية / تلفزيون', () => { const b = $('#pScreen', this.root); this.screenMenu(b); }, { icon: ICON.screen });
+      this._item(m, 'نافذة عائمة (PiP)', () => { this.nativePip(); this.closeMenu(); }, { icon: ICON.pip });
+      const fav = this.item && this.ctx.favourites.has(this.item.id);
+      this._item(m, fav ? 'شيل من المفضلة' : 'ضيف للمفضلة', () => { if (this.item) { this.ctx.favourites.toggle(this.item.id); this._paintFav(); } this.closeMenu(); }, { icon: ICON[fav ? 'starOn' : 'star'], on: fav });
+      const hr = document.createElement('hr'); m.appendChild(hr);
+      this._item(m, 'تدوير ٩٠°', () => { this.rotate(90); this.closeMenu(); }, { icon: ICON.rotate, hint: 'R' });
+      this._item(m, 'مرايا أفقية', () => { this.toggleFlip(); this.closeMenu(); }, { icon: ICON.flip, hint: 'H' });
+      this._item(m, 'رجوع الصورة لطبيعتها', () => { this.resetTransform(); this.closeMenu(); }, { hint: '0' });
     });
   }
 

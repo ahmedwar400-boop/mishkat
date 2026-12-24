@@ -1,8 +1,8 @@
-import { ICON } from './icons.js?v=39';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=39';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=39';
+import { ICON } from './icons.js?v=40';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=40';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=40';
 
-const VERSION = 39;
+const VERSION = 40;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -883,6 +883,8 @@ function render() {
 
 function renderTabs() {
   $$('#tabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === state.tab));
+  const ns = $('#navSel');
+  if (ns && ns.value !== state.tab) ns.value = state.tab;
   const chips = $('#chips');
   if (chips) chips.style.display = state.tab === 'doors' ? '' : 'none';
 }
@@ -1219,7 +1221,7 @@ function bindDrawer() {
   $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta4:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
   $('#btnForget').onclick = async () => { await kvDel('handle:root'); state.items = []; render(); toast('نسيت الفولدر'); };
 
-  $('#btnSettings').onclick = () => { $('#drawer').hidden = false; };
+  $('#btnSettings').onclick = () => { const w = $('#wallMore'); if (w) w.hidden = true; $('#drawer').hidden = false; };
   const bk = $('#btnKeys'); if (bk) bk.onclick = () => showKeys();
   $('#dClose').onclick = () => { $('#drawer').hidden = true; };
 }
@@ -1277,6 +1279,15 @@ async function init() {
     const b = e.target.closest('.tab');
     if (b && b.dataset.tab) setTab(b.dataset.tab);
   });
+  const navSel = $('#navSel');
+  if (navSel) { navSel.value = state.tab; navSel.onchange = (e) => setTab(e.target.value); }
+  const moreBtn = $('#btnMore'), morePanel = $('#wallMore');
+  if (moreBtn && morePanel) {
+    moreBtn.onclick = (e) => { e.stopPropagation(); morePanel.hidden = !morePanel.hidden; };
+    document.addEventListener('pointerdown', (e) => {
+      if (!morePanel.hidden && !morePanel.contains(e.target) && !moreBtn.contains(e.target)) morePanel.hidden = true;
+    });
+  }
   bindCarouselWheel();
   $('#cPrev').onclick = () => { const n = state.queue.length; if (n) { state.sel = ((state.sel - 1) % n + n) % n; render(); } };
   $('#cNext').onclick = () => { const n = state.queue.length; if (n) { state.sel = (state.sel + 1) % n; render(); } };
