@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 12;
+const VERSION = 13;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -12,7 +12,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const DEFAULT_SETTINGS = {
-  theme: 'night', subSize: 44, subBottom: 9, subBg: 72, subColor: '#ffffff', subOn: true,
+  theme: 'night', subSize: 46, subBottom: 9, subBg: 85, subColor: '#ffffff', subOn: true,
   autoNext: true, maxBoost: 300, boost: 100, resumeMode: 'auto', fast: '1',
 };
 

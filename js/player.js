@@ -392,7 +392,8 @@ export class Player {
     const ratio = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
     const t = ratio * d;
     tip.hidden = false;
-    const x = Math.min(r.width - 92, Math.max(92, ev.clientX - r.left));
+    const half = (tip.offsetWidth || 184) / 2;
+    const x = Math.min(r.width - half, Math.max(half, ev.clientX - r.left));
     tip.style.left = x + 'px';
     this._thumbLabel.textContent = fmtTime(t);
     const last = this._thumbLast || 0;
@@ -571,7 +572,7 @@ export class Player {
 
   async detach(kind, screen) {
     if (this._detached) { try { this._detached.win.focus(); } catch (e) {} return; }
-    const cssUrl = new URL('styles.css?v=12', location.href).href;
+    const cssUrl = new URL('styles.css?v=13', location.href).href;
     let win = null;
     try {
       if (kind === 'pip' && 'documentPictureInPicture' in window) {
