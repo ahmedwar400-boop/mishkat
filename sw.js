@@ -1,12 +1,10 @@
-const V = 19;
+const V = 20;
 const CACHE = 'mishkat-v' + V;
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'version.json',
   'styles.css?v=' + V, 'js/app.js?v=' + V, 'js/player.js', 'js/db.js', 'js/subs.js', 'js/icons.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'demo/index.json?v=' + V, 'demo/clip-1.mp4', 'demo/clip-2.mp4', 'demo/clip-3.mp4',
-  'demo/clip-4.mp4', 'demo/clip-5.mp4', 'demo/clip-6.mp4',
-  'demo/clip-1.srt', 'demo/clip-2.srt', 'demo/clip-2.jpg?v=' + V, 'demo/clip-5.jpg?v=' + V
+  'demo/index.json?v=' + V
 ];
 
 self.addEventListener('install', (e) => {

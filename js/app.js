@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 19;
+const VERSION = 20;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -13,7 +13,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': 
 
 const DEFAULT_SETTINGS = {
   theme: 'night', subSize: 46, subBottom: 9, subBg: 85, subColor: '#ffffff', subOn: true,
-  autoNext: true, maxBoost: 300, boost: 100, resumeMode: 'auto', fast: '1', view: 'carousel',
+  autoNext: true, maxBoost: 300, boost: 100, resumeMode: 'auto', fast: '1', view: 'carousel', keyBadges: false,
 };
 
 const state = {
@@ -862,7 +862,7 @@ function renderCarousel(list) {
     b.className = 'cbadge';
     b.textContent = (it.ext || '').toUpperCase();
     d.appendChild(b);
-    const hkRec = state.hotkeys.find((h) => h.kind === 'item' && h.id === it.id);
+    const hkRec = state.settings.keyBadges ? state.hotkeys.find((h) => h.kind === 'item' && h.id === it.id) : null;
     if (hkRec) {
       const k = document.createElement('span');
       k.className = 'ckey';
@@ -908,7 +908,7 @@ function renderList(list) {
     const r = document.createElement('div');
     r.className = 'lrow';
     const url = it.coverUrl || state.posters.get(it.id);
-    const hk = state.hotkeys.find((h) => h.kind === 'item' && h.id === it.id);
+    const hk = state.settings.keyBadges ? state.hotkeys.find((h) => h.kind === 'item' && h.id === it.id) : null;
     const img = url ? `<img class="lp" src="${url}" alt="">` : '<span class="lp"></span>';
     r.innerHTML = `${img}<span class="ln">${esc(it.title)}</span><span class="lm">${esc((it.ext || '').toUpperCase())}</span><span class="lm">${it.duration ? fmtTime(it.duration) : '—'}</span><span class="lm">${it.size ? fmtSize(it.size) : '—'}</span><span class="lk">${hk ? esc(hk.key) : ''}</span>`;
     r.onclick = () => openAt(list, i);
@@ -937,7 +937,7 @@ function cardEl(item, list, i) {
   const pct = pos && pos.d ? Math.min(100, (pos.t / pos.d) * 100) : 0;
   const fav = state.favs.has(item.id);
   const inAlbums = allAlbums().some((a) => a.items.includes(item.id));
-  const hkRec = state.hotkeys.find((h) => h.kind === 'item' && h.id === item.id);
+  const hkRec = state.settings.keyBadges ? state.hotkeys.find((h) => h.kind === 'item' && h.id === item.id) : null;
   const hk = hkRec ? hkRec.key : '';
   el.innerHTML = `
     <div class="poster">
@@ -1106,6 +1106,8 @@ function bindDrawer() {
   $('#setResume').onchange = (e) => set('resumeMode', e.target.value);
   $('#setMaxBoost').oninput = (e) => { set('maxBoost', +e.target.value); $('#outMaxBoost').textContent = e.target.value + '%'; $('#vol').max = e.target.value; };
   $('#setFast').onchange = (e) => set('fast', e.target.value);
+  const kb = $('#setKeyBadges');
+  if (kb) { kb.checked = !!s.keyBadges; kb.onchange = (e) => { set('keyBadges', e.target.checked); render(); }; }
   const sv = $('#setView');
   if (sv) { sv.value = s.view || 'carousel'; sv.onchange = (e) => { set('view', e.target.value); if (state.tab === 'viewers') { state.view = e.target.value; render(); } }; }
 
