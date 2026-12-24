@@ -271,7 +271,8 @@ html[data-theme="day"] .poster{background:linear-gradient(160deg,#e6dfd0,#d3c9b6
 .modal[hidden]{display:none}
 .modal .sheet{
   background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:22px 22px 18px;
-  max-width:520px; width:100%; box-shadow:var(--shadow)
+  max-width:520px; width:100%; box-shadow:var(--shadow);
+  max-height:88vh; overflow:auto; overscroll-behavior:contain
 }
 .modal h3{margin:0 0 8px;font-size:19px}
 .modal p{color:var(--dim);line-height:1.8;font-size:14px;margin:0 0 16px}
