@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 27;
+const VERSION = 28;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -848,6 +848,7 @@ function renderCarousel(list) {
   if (state.sel > list.length - 1) state.sel = list.length - 1;
   if (state.sel < 0) state.sel = 0;
   const stage = $('#cStage');
+  stage.innerHTML = '';
   const n = list.length;
   const wrap = (i) => ((i % n) + n) % n;
   const idxs = n >= 3 ? [wrap(state.sel - 1), state.sel, wrap(state.sel + 1)]
