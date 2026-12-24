@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 10;
+const VERSION = 11;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -599,8 +599,7 @@ async function loadDemo() {
     const items = [];
     for (const c of data.clips) {
       const url = 'demo/' + c.file + '?v=' + VERSION;
-      let size = 0;
-      try { const h = await fetch(url, { method: 'HEAD' }); size = Number(h.headers.get('content-length')) || 0; } catch (e) {}
+      const size = 0;
       const item = {
         id: 'demo/' + c.file, rel: 'demo/' + c.file, name: c.name, title: baseOf(c.name), ext: 'mp4',
         size, mtime: 0, demo: true, coverUrl: c.cover ? 'demo/' + c.cover + '?v=' + VERSION : null,
@@ -662,6 +661,7 @@ async function probe(item) {
   let url = null;
   try {
     const file = await item.getFile();
+    if (!item.size) item.size = file.size;
     url = URL.createObjectURL(file);
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = url;
