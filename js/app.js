@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 11;
+const VERSION = 12;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -666,11 +666,20 @@ async function probe(item) {
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = url;
     await once(v, 'loadedmetadata', 20000);
-    out.duration = v.duration || 0;
+    if (!isFinite(v.duration) || !v.duration) {
+      await new Promise((res) => {
+        const t = setTimeout(res, 3500);
+        v.addEventListener('durationchange', () => {
+          if (isFinite(v.duration) && v.duration > 0) { clearTimeout(t); res(); }
+        });
+      });
+    }
+    out.duration = isFinite(v.duration) ? v.duration : 0;
     out.width = v.videoWidth; out.height = v.videoHeight;
     try {
       v.currentTime = Math.min(Math.max((out.duration || 10) * 0.22, 1), 45);
       await once(v, 'seeked', 12000);
+      if (!out.duration && isFinite(v.duration)) out.duration = v.duration;
       const c = document.createElement('canvas');
       const W = 480, H = 720;
       c.width = W; c.height = H;
@@ -779,7 +788,7 @@ function infoLine(item) {
   const list = state.queue.length ? state.queue : visibleItems();
   const i = list.findIndex((x) => x.id === item.id);
   const bits = [item.ext ? item.ext.toUpperCase() : 'MP4'];
-  bits.push(item.duration ? fmtTime(item.duration) : '…');
+  bits.push(item.duration ? fmtTime(item.duration) : '—');
   if (item.size) bits.push(fmtSize(item.size));
   if (i >= 0) bits.push(`${i + 1} من ${list.length}`);
   return bits.map((b) => `<span>${esc(b)}</span>`).join('<span>·</span>');
