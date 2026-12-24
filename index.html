@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=35">
+<link rel="stylesheet" href="styles.css?v=36">
 </head>
 <body>
 
@@ -60,10 +60,6 @@
   <h2 id="cTitle"></h2>
   <div id="cFile" class="cfile"></div>
   <div id="cLine" class="cline"></div>
-  <div class="cactions">
-    <button id="cPlay" class="cbtn play"><span data-icon="play"></span> تشغيل</button>
-    <button id="cFull" class="cbtn"><span data-icon="full"></span> ملء الشاشة</button>
-  </div>
 </div>
 <div id="listview" class="listview" hidden></div>
 <main id="grid" class="grid" tabindex="0" aria-label="مكتبة الأفلام"></main>
@@ -128,6 +124,8 @@
         <button id="pSpeed" class="btn pill">1×</button>
         <button id="pSubs" class="btn pill"><span data-icon="subs"></span> ترجمة</button>
         <button id="pScreen" class="btn pill"><span data-icon="screen"></span> شاشة تانية</button>
+        <button id="pRot" class="btn icon" title="تدوير (R)"><span data-icon="rotate"></span></button>
+        <button id="pFlip" class="btn icon" title="مرايا (H)"><span data-icon="flip"></span></button>
         <button id="pPip" class="btn icon" title="نافذة عائمة"><span data-icon="pip"></span></button>
         <button id="pFull" class="btn icon" title="ملء الشاشة"><span data-icon="full"></span></button>
       </div>
@@ -222,6 +220,6 @@
 <div id="toast" class="toast"></div>
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
-<script type="module" src="js/app.js?v=35"></script>
+<script type="module" src="js/app.js?v=36"></script>
 </body>
 </html>

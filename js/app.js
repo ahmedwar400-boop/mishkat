@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 35;
+const VERSION = 36;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -509,6 +509,13 @@ const positions = {
     if (card) card.style.width = (d ? Math.min(100, (t / d) * 100) : 0) + '%';
   },
 };
+const transforms = {
+  async get(id) {
+    const rec = await kvGet('tr:' + id);
+    return rec || null;
+  },
+  async set(id, rec) { await kvSet('tr:' + id, rec); },
+};
 const favourites = {
   has: (id) => state.favs.has(id),
   toggle: (id) => {
@@ -992,6 +999,7 @@ const player = new Player({
   settings: state.settings,
   saveSettings,
   positions,
+  transforms,
   favourites,
   metaLine: (it) => infoLine(it).replace(/<\/?span>/g, ' ').replace(/\s+/g, ' ').trim(),
   onStep: (n) => { if (state.queue[n]) openAt(state.queue, n); },
@@ -1194,10 +1202,6 @@ async function init() {
     if (b && b.dataset.tab) setTab(b.dataset.tab);
   });
   $('#cPrev').onclick = () => { const n = state.queue.length; if (n) { state.sel = ((state.sel - 1) % n + n) % n; render(); } };
-  const cp = $('#cPlay');
-  if (cp) cp.onclick = () => { if (state.queue.length) openAt(state.queue, state.sel); };
-  const cf = $('#cFull');
-  if (cf) cf.onclick = () => { if (state.queue.length) openAt(state.queue, state.sel, { fullscreen: true }); };
   $('#cNext').onclick = () => { const n = state.queue.length; if (n) { state.sel = (state.sel + 1) % n; render(); } };
   $('#btnFolder').onclick = pickFolder;
   $('#btnPick2').onclick = pickFolder;

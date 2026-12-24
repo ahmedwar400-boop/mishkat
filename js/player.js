@@ -31,6 +31,8 @@ export class Player {
     this.gainNode = null;
     this.srcNode = null;
     this.muted = false;
+    this.rot = 0;
+    this.flip = false;
     this._loadToken = 0;
     this._lastSave = 0;
     this._hideTimer = 0;
@@ -68,6 +70,8 @@ export class Player {
     const ft = $('#pFullTop', this.root);
     if (ft) ft.onclick = () => this.toggleFull();
     $('#pPip', this.root).onclick = () => this.nativePip();
+    const rb = $('#pRot', this.root); if (rb) rb.onclick = () => this.rotate(90);
+    const fb = $('#pFlip', this.root); if (fb) fb.onclick = () => this.toggleFlip();
     $('#pScreen', this.root).onclick = (e) => this.screenMenu(e.currentTarget);
     $('#pSubs', this.root).onclick = (e) => this.subsMenu(e.currentTarget);
     $('#pSpeed', this.root).onclick = (e) => this.speedMenu(e.currentTarget);
@@ -128,9 +132,10 @@ export class Player {
       $('#pFull', this.root).innerHTML = ic;
       const ft = $('#pFullTop', this.root);
       if (ft) ft.innerHTML = ic;
+      this._applyTransform();
       this._scaleSubs();
     });
-    window.addEventListener('resize', () => this._scaleSubs());
+    window.addEventListener('resize', () => { this._applyTransform(); this._scaleSubs(); });
 
     this.subFileInput = document.getElementById('subFile');
     if (this.subFileInput) {
@@ -159,6 +164,10 @@ export class Player {
     else if (k === 'n' || k === 'N') this.step(1);
     else if (k === 'p' || k === 'P') this.step(-1);
     else if (k === 's' || k === 'S') this.toggleSubs();
+    else if (k === 'r') this.rotate(90);
+    else if (k === 'R') this.rotate(-90);
+    else if (k === 'h' || k === 'H') this.toggleFlip();
+    else if (k === '0') this.resetTransform();
     else if (k === 'v' || k === 'V') { this.ctx.onToggleWall && this.ctx.onToggleWall(); }
     else if (k === 'Escape') {
       if (this._menuEl) this.closeMenu();
@@ -200,6 +209,15 @@ export class Player {
     // subtitles (sidecar) in the background
     this._loadSidecarSubs(item);
 
+    // rotation / mirror remembered per file
+    this.rot = 0; this.flip = false;
+    try {
+      const tr = this.ctx.transforms ? await this.ctx.transforms.get(item.id) : null;
+      if (token !== this._loadToken) return;
+      if (tr) { this.rot = Number(tr.r) || 0; this.flip = !!tr.f; }
+    } catch (e) {}
+    this._applyTransform();
+
     // resume position
     const pos = await this.ctx.positions.get(item.id);
     if (token !== this._loadToken) return;
@@ -226,6 +244,11 @@ export class Player {
     v.load();
     if (this.objUrl) { URL.revokeObjectURL(this.objUrl); this.objUrl = null; }
     this.root.hidden = true;
+    this.rot = 0; this.flip = false;
+    this.video.style.transform = '';
+    this.video.style.width = ''; this.video.style.height = '';
+    this.video.style.position = ''; this.video.style.left = ''; this.video.style.top = '';
+    this.video.style.maxWidth = ''; this.video.style.maxHeight = '';
     this.closeMenu();
     document.body.style.overflow = '';
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -342,6 +365,53 @@ export class Player {
     this.root.style.setProperty('--sub-bg', (Number(s.subBg) || 0) / 100);
     this.root.style.setProperty('--sub-bottom', (Number(s.subBottom) || 8) + '%');
     this._scaleSubs();
+  }
+
+  /* ------------------------------ rotate / mirror ------------------------------ */
+  _applyTransform() {
+    const v = this.video, root = this.root;
+    const W = root.clientWidth || window.innerWidth || 0;
+    const H = root.clientHeight || window.innerHeight || 0;
+    if (!W || !H) return;
+    const r = ((Math.round(this.rot / 90) * 90) % 360 + 360) % 360;
+    const swap = r === 90 || r === 270;
+    // a 90/270 turn swaps the box, so the picture still fits the window whole
+    v.style.position = 'absolute';
+    v.style.left = '50%';
+    v.style.top = '50%';
+    v.style.maxWidth = 'none';
+    v.style.maxHeight = 'none';
+    v.style.width = (swap ? H : W) + 'px';
+    v.style.height = (swap ? W : H) + 'px';
+    v.style.objectFit = 'contain';
+    v.style.transform = `translate(-50%, -50%) rotate(${r}deg)${this.flip ? ' scaleX(-1)' : ''}`;
+  }
+
+  rotate(delta) {
+    this.rot = ((this.rot + (delta || 90)) % 360 + 360) % 360;
+    this._applyTransform();
+    this._saveTransform();
+    const names = { 0: 'طبيعي', 90: 'مدوّر ٩٠°', 180: 'مدوّر ١٨٠°', 270: 'مدوّر ٢٧٠°' };
+    this.toast(`${names[this.rot] || this.rot + '°'}${this.flip ? ' · مرايا' : ''}`);
+  }
+
+  toggleFlip() {
+    this.flip = !this.flip;
+    this._applyTransform();
+    this._saveTransform();
+    this.toast(this.flip ? 'مرايا أفقية' : 'شيلت المرايا');
+  }
+
+  resetTransform() {
+    this.rot = 0; this.flip = false;
+    this._applyTransform();
+    this._saveTransform();
+    this.toast('رجّعت الصورة لطبيعتها');
+  }
+
+  _saveTransform() {
+    if (!this.item || !this.ctx.transforms) return;
+    this.ctx.transforms.set(this.item.id, { r: this.rot, f: this.flip });
   }
 
   _scaleSubs() {
