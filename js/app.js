@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 17;
+const VERSION = 18;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -747,6 +747,10 @@ function paintCard(item) {
   }
   const p = el.querySelector('.meta p');
   if (p) p.innerHTML = infoLine(item);
+  if (state.view === 'carousel' && state.queue.length) {
+    const it = state.queue[state.sel];
+    if (it && it.id === item.id) renderCarousel(state.queue);
+  }
   if (item.supported === false) {
     el.classList.add('unsupported');
     const b = el.querySelector('.badge');
@@ -839,7 +843,10 @@ function renderCarousel(list) {
   if (state.sel > list.length - 1) state.sel = list.length - 1;
   if (state.sel < 0) state.sel = 0;
   const stage = $('#cStage');
-  const idxs = [state.sel - 1, state.sel, state.sel + 1].filter((i) => i >= 0 && i < list.length);
+  const n = list.length;
+  const wrap = (i) => ((i % n) + n) % n;
+  const idxs = n >= 3 ? [wrap(state.sel - 1), state.sel, wrap(state.sel + 1)]
+    : n === 2 ? [wrap(state.sel - 1), state.sel] : [state.sel];
   idxs.forEach((i) => {
     const it = list[i];
     const d = document.createElement('div');
@@ -865,8 +872,8 @@ function renderCarousel(list) {
   $('#cTitle').textContent = it.title;
   $('#cFile').textContent = it.name;
   $('#cLine').innerHTML = carLine(it, list);
-  $('#cPrev').disabled = state.sel <= 0;
-  $('#cNext').disabled = state.sel >= list.length - 1;
+  $('#cPrev').disabled = n < 2;
+  $('#cNext').disabled = n < 2;
 }
 
 function carLine(it, list) {
@@ -1025,7 +1032,8 @@ document.addEventListener('keydown', (e) => {
   if (!player.isOpen && state.view === 'carousel' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter')) {
     e.preventDefault();
     if (e.key === 'Enter') { openAt(state.queue, state.sel); return; }
-    state.sel = e.key === 'ArrowLeft' ? Math.min(state.queue.length - 1, state.sel + 1) : Math.max(0, state.sel - 1);
+    const n = state.queue.length;
+    if (n) state.sel = e.key === 'ArrowLeft' ? (state.sel + 1) % n : ((state.sel - 1) % n + n) % n;
     render();
     return;
   }
@@ -1146,8 +1154,8 @@ async function init() {
     const b = e.target.closest('.tab');
     if (b && b.dataset.tab) setTab(b.dataset.tab);
   });
-  $('#cPrev').onclick = () => { state.sel = Math.max(0, state.sel - 1); render(); };
-  $('#cNext').onclick = () => { state.sel = Math.min(state.queue.length - 1, state.sel + 1); render(); };
+  $('#cPrev').onclick = () => { const n = state.queue.length; if (n) { state.sel = ((state.sel - 1) % n + n) % n; render(); } };
+  $('#cNext').onclick = () => { const n = state.queue.length; if (n) { state.sel = (state.sel + 1) % n; render(); } };
   $('#btnFolder').onclick = pickFolder;
   $('#btnPick2').onclick = pickFolder;
   $('#btnDemo').onclick = loadDemo;
