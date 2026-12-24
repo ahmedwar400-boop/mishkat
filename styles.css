@@ -157,7 +157,7 @@ html[data-theme="day"] .poster{background:linear-gradient(160deg,#e6dfd0,#d3c9b6
 .player.idle{cursor:none}
 .subs{
   position:absolute; left:0; right:0; bottom:var(--sub-bottom); z-index:6;
-  display:none; width:fit-content; max-width:90vw; margin:0 auto; padding:.22em .7em;
+  display:none; width:fit-content; max-width:86vw; margin:0 auto; padding:.22em .7em;
   border-radius:10px; background:rgba(0,0,0,var(--sub-bg, .85)); box-shadow:0 6px 24px rgba(0,0,0,.55);
   color:var(--sub-color);
   font-size:var(--sub-size); line-height:1.5; font-weight:700; text-align:center;
@@ -488,3 +488,22 @@ html[data-theme="day"] .cslide:not(.cur){box-shadow:0 10px 26px rgba(60,45,20,.1
 .cbtn svg{width:18px;height:18px}
 /* top bar stays visible while playing so fullscreen is always reachable */
 .player.idle .pbar.top{opacity:1;pointer-events:auto}
+
+/* ---------- narrow player windows ---------- */
+@media (max-width:760px){
+  .pbar{padding:10px 12px}
+  .pbar.top .ptitle b{font-size:13.5px}
+  .pbar.top .ptitle span{font-size:11px}
+  .ctrls{gap:8px}
+  .ctrls .grp{gap:6px}
+  .vol input{width:64px}
+  .vol span{min-width:30px;font-size:10.5px}
+  .btn.pill{padding:6px 9px;font-size:11px}
+  .player .btn.icon{padding:7px}
+  .times{font-size:11px;gap:5px}
+  .seek{gap:8px}
+}
+@media (max-width:520px){
+  .vol input{width:46px}
+  .btn.pill .lbl{display:none}
+}

@@ -346,9 +346,17 @@ export class Player {
 
   _scaleSubs() {
     const h = this.root.clientHeight || window.innerHeight || 800;
+    const w = this.root.clientWidth || window.innerWidth || 1200;
     const base = Number(this.settings.subSize) || 44;
-    const px = Math.round(base * Math.max(0.62, Math.min(1.5, h / 900)));
+    const byH = base * Math.max(0.55, Math.min(1.5, h / 900));
+    const byW = w * 0.052;                    // never wider than the window allows
+    const px = Math.max(16, Math.round(Math.min(byH, byW)));
     this.root.style.setProperty('--sub-size', px + 'px');
+    // keep the band clear of the bottom control bar at any window shape
+    const bar = $('.pbar.bottom', this.root);
+    const barH = bar ? bar.getBoundingClientRect().height : 0;
+    const pref = ((Number(this.settings.subBottom) || 8) / 100) * h;
+    this.root.style.setProperty('--sub-bottom', Math.round(Math.max(pref, barH + 10)) + 'px');
   }
 
   /* ------------------------------ seek thumbnails ------------------------------ */
@@ -577,7 +585,7 @@ export class Player {
 
   async detach(kind, screen) {
     if (this._detached) { try { this._detached.win.focus(); } catch (e) {} return; }
-    const cssUrl = new URL('styles.css?v=34', location.href).href;
+    const cssUrl = new URL('styles.css?v=35', location.href).href;
     let win = null;
     try {
       if (kind === 'pip' && 'documentPictureInPicture' in window) {
