@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 31;
+const VERSION = 32;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -13,7 +13,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': 
 
 const DEFAULT_SETTINGS = {
   theme: 'night', subSize: 46, subBottom: 9, subBg: 85, subColor: '#ffffff', subOn: true,
-  autoNext: true, maxBoost: 300, boost: 100, resumeMode: 'auto', fast: '1', view: 'carousel', keyBadges: false,
+  autoNext: true, maxBoost: 300, boost: 100, resumeMode: 'auto', fast: '1', view: 'carousel', keyBadges: false, carouselCount: 5,
 };
 
 const state = {
@@ -856,13 +856,19 @@ function renderCarousel(list) {
   const stage = $('#cStage');
   stage.innerHTML = '';
   const n = list.length;
+  const want = Math.max(3, Number(state.settings.carouselCount) || 5);
+  const k = Math.floor(want / 2);
   const wrap = (i) => ((i % n) + n) % n;
-  const idxs = n >= 3 ? [wrap(state.sel - 1), state.sel, wrap(state.sel + 1)]
-    : n === 2 ? [wrap(state.sel - 1), state.sel] : [state.sel];
-  idxs.forEach((i) => {
+  const offsets = [];
+  for (let o = -k; o <= k; o++) {
+    if (Math.abs(o) > 0 && n <= Math.abs(o)) continue;
+    offsets.push(o);
+  }
+  offsets.forEach((o) => {
+    const i = wrap(state.sel + o);
     const it = list[i];
     const d = document.createElement('div');
-    d.className = 'cslide' + (i === state.sel ? ' cur' : '');
+    d.className = 'cslide' + (o === 0 ? ' cur' : Math.abs(o) === 1 ? ' d1' : ' d2');
     d.dataset.i = String(i);
     const url = it.coverUrl || state.posters.get(it.id);
     if (url) {
@@ -876,13 +882,12 @@ function renderCarousel(list) {
     d.appendChild(b);
     const hkRec = state.settings.keyBadges ? state.hotkeys.find((h) => h.kind === 'item' && h.id === it.id) : null;
     if (hkRec) {
-      const k = document.createElement('span');
-      k.className = 'ckey';
-      k.textContent = hkRec.key;
-      k.title = `الزرار ${hkRec.key} بيشغّل الفيلم ده`;
-      d.appendChild(k);
+      const kk = document.createElement('span');
+      kk.className = 'ckey';
+      kk.textContent = hkRec.key;
+      d.appendChild(kk);
     }
-    if (i === state.sel) {
+    if (o === 0) {
       const bind = document.createElement('button');
       bind.className = 'cbind';
       bind.title = 'اربط زرار للفيلم ده';
@@ -891,7 +896,7 @@ function renderCarousel(list) {
       d.appendChild(bind);
     }
     d.onclick = () => {
-      if (i === state.sel) openAt(list, i);
+      if (o === 0) openAt(list, state.sel);
       else { state.sel = i; render(); }
     };
     stage.appendChild(d);
@@ -1120,6 +1125,8 @@ function bindDrawer() {
   $('#setFast').onchange = (e) => set('fast', e.target.value);
   const kb = $('#setKeyBadges');
   if (kb) { kb.checked = !!s.keyBadges; kb.onchange = (e) => { set('keyBadges', e.target.checked); render(); }; }
+  const cc = $('#setCarCount');
+  if (cc) { cc.value = String(s.carouselCount || 5); cc.onchange = (e) => { set('carouselCount', Number(e.target.value)); render(); }; }
   const sv = $('#setView');
   if (sv) { sv.value = s.view || 'carousel'; sv.onchange = (e) => { set('view', e.target.value); if (state.tab === 'viewers') { state.view = e.target.value; render(); } }; }
 
