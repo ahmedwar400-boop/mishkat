@@ -542,7 +542,8 @@ html[data-theme="day"] kbd{background:rgba(0,0,0,.06);border-color:rgba(0,0,0,.1
   border-radius:18px; background:rgba(10,14,22,.86); border:1px solid rgba(255,255,255,.08);
   backdrop-filter:blur(10px); box-shadow:0 14px 40px rgba(0,0,0,.45); padding:12px 16px;
 }
-.pbar.top{background:linear-gradient(180deg, rgba(0,0,0,.62), transparent)}
+.pbar.top{background:linear-gradient(180deg, rgba(0,0,0,.78), rgba(0,0,0,.35) 55%, transparent); padding:12px 16px}
+.pbar.top .ptitle{background:rgba(10,14,22,.55); padding:6px 12px; border-radius:12px; backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.08)}
 
 /* ---------- covers on / off ---------- */
 body.nocovers .cslide img,
