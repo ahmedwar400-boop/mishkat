@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=48">
+<link rel="stylesheet" href="styles.css?v=49">
 </head>
 <body>
 
@@ -37,10 +37,17 @@
     <button class="tab" data-tab="queue">قائمة</button>
   </nav>
 
+  <div class="openwrap">
+    <button id="btnOpen" class="btn primary" title="فتح ملف أو مجلد"><span data-icon="folder"></span> فتح ملف أو مجلد</button>
+    <div class="morepanel openpanel" id="openPanel" hidden>
+      <button id="btnOpenFile" class="btn wide"><span data-icon="file"></span> افتح ملف (فيديو من الجهاز)</button>
+      <button id="btnOpenFolder" class="btn wide"><span data-icon="folder"></span> افتح مجلد (كل الأفلام اللي جواه)</button>
+    </div>
+  </div>
+
   <div class="tools">
     <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="دوّر…" autocomplete="off"></label>
     <span class="count" id="count"></span>
-    <button id="btnFolder" class="btn primary"><span data-icon="folder"></span> فولدر</button>
     <button id="btnMore" class="btn icon" title="المزيد"><span data-icon="more"></span></button>
   </div>
 
@@ -85,7 +92,8 @@
     <h2>المكتبة فاضية</h2>
     <p>اختار فولدر الأفلام من جهازك، وهنقرأ الملفات ونعمل بوستر لكل واحد من الفيلم نفسه.<br>الفولدر بيفضل محفوظ، وأول ما تفتح البرنامج تاني بيلاقيه.</p>
     <div class="row">
-      <button class="btn primary" id="btnPick2"><span data-icon="folder"></span> اختار فولدر</button>
+      <button class="btn primary" id="btnPick2"><span data-icon="folder"></span> افتح مجلد</button>
+      <button class="btn" id="btnPickFile"><span data-icon="file"></span> افتح ملف</button>
       <button class="btn" id="btnDemo">جرّب النسخة التجريبية</button>
     </div>
     <p class="hint" style="margin-top:18px">MP4 و WEBM شغالين تمام. MKV و AVI المتصفح غالبًا مش بيفتحهم، والبرنامج هيقولك على الملف بنفسه.</p>
@@ -246,6 +254,6 @@
 <div id="toast" class="toast"></div>
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
-<script type="module" src="js/app.js?v=48"></script>
+<script type="module" src="js/app.js?v=49"></script>
 </body>
 </html>

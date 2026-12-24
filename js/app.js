@@ -2,7 +2,7 @@ import { ICON } from './icons.js?v=43';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=43';
 import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=43';
 
-const VERSION = 48;
+const VERSION = 49;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -1270,6 +1270,66 @@ async function pickFolder() {
   }
 }
 
+async function pickFiles() {
+  if (!window.showOpenFilePicker) {
+    toast('المتصفح ده مش بيدعم اختيار ملف. استخدم كروم أو إيدج.');
+    return;
+  }
+  try {
+    const ext = [...VIDEO_EXT].map((e) => '.' + e);
+    const handles = await window.showOpenFilePicker({
+      id: 'mishkat-files', multiple: true,
+      types: [{ description: 'فيديو', accept: { 'video/*': ext } }],
+    });
+    await addLooseFiles(handles);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    toast('مش قادر أفتح الملف');
+  }
+}
+
+async function addLooseFiles(handles, opts) {
+  const silent = !!(opts && opts.silent);
+  const base = state.demo ? [] : state.items.slice();
+  let added = 0, firstId = null;
+  for (const h of handles) {
+    let f;
+    try { f = await h.getFile(); } catch (e) { continue; }
+    if (!VIDEO_EXT.has(extOf(f.name))) { if (!silent) toast(`«${f.name}» مش فيديو`); continue; }
+    const id = 'file:' + f.name + ':' + f.size + ':' + f.lastModified;
+    if (base.some((i) => i.id === id)) continue;
+    base.push({
+      id, rel: f.name, name: f.name, title: titleOf(f.name), ext: extOf(f.name),
+      size: f.size, mtime: f.lastModified, subs: [], coverUrl: null,
+      getFile: () => h.getFile(), handle: h,
+    });
+    if (!firstId) firstId = id;
+    added++;
+  }
+  if (!added) { if (!silent) toast('مفيش ملفات جديدة'); return; }
+  state.items = base;
+  state.demo = false;
+  if (!state.folder) state.folder = 'ملفات من الجهاز';
+  render();
+  queuePosters();
+  if (!silent) {
+    toast(added === 1 ? 'اتفتح الملف' : `اتفتحت ${added} ملفات`);
+    const i = state.items.findIndex((x) => x.id === firstId);
+    if (i >= 0) openAt(state.items, i);
+  }
+  try { await kvSet('handles:files', state.items.map((x) => x.handle).filter(Boolean)); } catch (e) {}
+}
+
+async function restoreFiles() {
+  const hs = await kvGet('handles:files');
+  if (!Array.isArray(hs) || !hs.length) return;
+  const ok = [];
+  for (const h of hs) {
+    try { if ((await h.queryPermission({ mode: 'read' })) === 'granted') ok.push(h); } catch (e) {}
+  }
+  if (ok.length) await addLooseFiles(ok, { silent: true });
+}
+
 async function restoreFolder() {
   const dir = await kvGet('handle:root');
   if (!dir) return 'none';
@@ -1320,8 +1380,17 @@ async function init() {
   bindCarouselWheel();
   $('#cPrev').onclick = () => { const n = state.queue.length; if (n) { state.sel = ((state.sel - 1) % n + n) % n; render(); } };
   $('#cNext').onclick = () => { const n = state.queue.length; if (n) { state.sel = (state.sel + 1) % n; render(); } };
-  $('#btnFolder').onclick = pickFolder;
   $('#btnPick2').onclick = pickFolder;
+  const pf = $('#btnPickFile'); if (pf) pf.onclick = pickFiles;
+  const bo = $('#btnOpen'), bp = $('#openPanel');
+  if (bo && bp) {
+    bo.onclick = (e) => { e.stopPropagation(); bp.hidden = !bp.hidden; };
+    document.addEventListener('pointerdown', (e) => {
+      if (!bp.hidden && !bp.contains(e.target) && !bo.contains(e.target)) bp.hidden = true;
+    });
+    $('#btnOpenFile').onclick = () => { bp.hidden = true; pickFiles(); };
+    $('#btnOpenFolder').onclick = () => { bp.hidden = true; pickFolder(); };
+  }
   $('#btnDemo').onclick = loadDemo;
   $('#q').oninput = (e) => { state.query = e.target.value; render(); };
   $('#sort').onchange = (e) => { state.sort = e.target.value; render(); };
@@ -1364,6 +1433,7 @@ async function init() {
 
   const restored = await restoreFolder();
   if (restored === 'none') render();
+  try { await restoreFiles(); } catch (e) {}
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
