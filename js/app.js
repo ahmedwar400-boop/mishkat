@@ -191,6 +191,26 @@ function pickFolderToBind() {
   });
 }
 
+function pickItemToBind() {
+  const m = $('#modal'), sheet = $('#modalSheet');
+  const items = visibleItems();
+  const rows = items.map((it) => `<button data-i="${esc(it.id)}" style="display:flex;width:100%;gap:10px;align-items:center;padding:9px;border:none;background:transparent;color:var(--txt);font-size:13.5px;border-radius:9px;cursor:pointer;text-align:start">
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
+      <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
+  sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
+    <div style="max-height:52vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
+  m.hidden = false;
+  $('#itCancel').onclick = () => { m.hidden = true; };
+  sheet.querySelectorAll('[data-i]').forEach((b) => {
+    b.onclick = () => {
+      const it = state.items.find((x) => x.id === b.dataset.i);
+      m.hidden = true;
+      if (it) bindHotkey('item', it.id, it.title);
+    };
+  });
+}
+
 function renderHotkeysList() {
   const el = $('#hkList');
   if (!el) return;
@@ -580,7 +600,7 @@ function pumpPosters() {
 }
 
 async function probe(item) {
-  const cacheKey = 'meta2:' + item.id;
+  const cacheKey = 'meta3:' + item.id;
   const cached = await kvGet(cacheKey);
   const stamp = (item.size || 0) + ':' + (item.mtime || 0);
   if (cached && cached.stamp === stamp) {
@@ -905,7 +925,7 @@ function bindDrawer() {
   $('#setFast').onchange = (e) => set('fast', e.target.value);
 
   $('#btnClearPos').onclick = async () => { await kvDelPrefix('pos:'); state.posCache.clear(); render(); toast('امسحت مواضع التوقف'); };
-  $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta2:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
+  $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta3:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
   $('#btnForget').onclick = async () => { await kvDel('handle:root'); state.items = []; render(); toast('نسيت الفولدر'); };
 
   $('#btnSettings').onclick = () => { $('#drawer').hidden = false; };
@@ -977,6 +997,8 @@ async function init() {
   renderHotkeysList();
   const bfb = $('#btnBindFolder');
   if (bfb) bfb.onclick = () => pickFolderToBind();
+  const bif = $('#btnBindItem');
+  if (bif) bif.onclick = () => pickItemToBind();
   $('#btnTheme').onclick = () => {
     const cur = document.documentElement.dataset.theme === 'day' ? 'day' : 'night';
     state.settings.theme = cur === 'day' ? 'night' : 'day';
