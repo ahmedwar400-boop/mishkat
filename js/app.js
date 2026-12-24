@@ -293,7 +293,7 @@ function renderChips() {
   el.innerHTML = rows.map((x) => `<button class="chip${state.filter === x.f ? ' on' : ''}" data-f="${esc(x.f)}">${esc(x.label)}${x.key ? `<span class="key">${esc(x.key)}</span>` : ''}</button>`).join('')
     + '<button class="chip add" id="chipAddAlbum">＋ ألبوم</button>';
   const add = $('#chipAddAlbum');
-  if (add) add.onclick = () => newAlbum();
+  if (add) add.onclick = () => newAlbum(false);
 }
 
 function openAlbumSwitcher(anchor) {
@@ -1068,7 +1068,9 @@ async function init() {
   renderChips();
   renderAlbumsList();
   const bna = $('#btnNewAlbum');
-  if (bna) bna.onclick = () => newAlbum();
+  if (bna) bna.onclick = () => newAlbum(false);
+  const bnp = $('#btnNewPrivateAlbum');
+  if (bnp) bnp.onclick = () => newAlbum(true);
   renderHotkeysList();
   const bfb = $('#btnBindFolder');
   if (bfb) bfb.onclick = () => pickFolderToBind();
