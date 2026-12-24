@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 25;
+const VERSION = 26;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -694,6 +694,8 @@ async function probe(item) {
       const g = c.getContext('2d');
       const vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
       const sc = Math.max(W / vw, H / vh);
+      g.fillStyle = '#070a11';
+      g.fillRect(0, 0, W, H);
       g.save();
       try { g.filter = 'blur(30px) brightness(0.42) saturate(1.2)'; } catch (e) {}
       g.drawImage(v, (W - vw * sc) / 2, (H - vh * sc) / 2, vw * sc, vh * sc);

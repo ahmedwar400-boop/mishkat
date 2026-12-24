@@ -459,5 +459,6 @@ html[data-theme="day"] .cslide.cur{box-shadow:0 26px 60px rgba(60,45,20,.3), 0 0
 }
 .cslide.cur:hover .cbind{opacity:1}
 
-html[data-theme="day"] .cslide{opacity:.72}
-html[data-theme="day"] .cslide.cur{opacity:1}
+html[data-theme="day"] .cslide{opacity:1; filter:brightness(.78) saturate(.9)}
+html[data-theme="day"] .cslide.cur{opacity:1; filter:none}
+html[data-theme="day"] .cslide:not(.cur){box-shadow:0 10px 26px rgba(60,45,20,.18)}
