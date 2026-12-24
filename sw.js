@@ -1,4 +1,4 @@
-const V = 21;
+const V = 22;
 const CACHE = 'mishkat-v' + V;
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'version.json',
@@ -27,8 +27,18 @@ self.addEventListener('fetch', (e) => {
   // never intercept range requests (video seeking)
   if (req.headers.has('range')) return;
   const isNav = req.mode === 'navigate';
+  if (isNav) {
+    e.respondWith(
+      fetch(req).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put('index.html', copy)).catch(() => {});
+        return res;
+      }).catch(() => caches.match('index.html'))
+    );
+    return;
+  }
   e.respondWith(
-    caches.match(req, isNav ? { ignoreSearch: true } : {}).then((hit) => {
+    caches.match(req).then((hit) => {
       if (hit) return hit;
       return fetch(req).then((res) => {
         if (res && res.ok) {
