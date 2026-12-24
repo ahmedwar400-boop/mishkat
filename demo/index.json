@@ -1,10 +1,46 @@
 {
   "clips": [
-    { "file": "clip-1.mp4", "name": "الطريق الطويل.mp4", "sub": "clip-1.srt", "cover": null },
-    { "file": "clip-2.mp4", "name": "قطار الليل.mp4", "sub": "clip-2.srt", "cover": "clip-2.jpg" },
-    { "file": "clip-3.mp4", "name": "ضوء الصحراء.mp4", "sub": null, "cover": null },
-    { "file": "clip-4.mp4", "name": "الرسالة.mp4", "sub": null, "cover": null },
-    { "file": "clip-5.mp4", "name": "هوا الجبل.mp4", "sub": null, "cover": "clip-5.jpg" },
-    { "file": "clip-6.mp4", "name": "البلد القديمة.mp4", "sub": null, "cover": null }
+    {
+      "file": "clip-1.mp4",
+      "name": "الطريق الطويل.mp4",
+      "sub": "clip-1.srt",
+      "cover": null
+    },
+    {
+      "file": "clip-2.mp4",
+      "name": "قطار الليل.mp4",
+      "sub": "clip-2.srt",
+      "cover": "clip-2.jpg"
+    },
+    {
+      "file": "clip-3.mp4",
+      "name": "ضوء الصحراء.mp4",
+      "sub": null,
+      "cover": null
+    },
+    {
+      "file": "clip-4.mp4",
+      "name": "الرسالة.mp4",
+      "sub": null,
+      "cover": null
+    },
+    {
+      "file": "clip-5.mp4",
+      "name": "هوا الجبل.mp4",
+      "sub": null,
+      "cover": "clip-5.jpg"
+    },
+    {
+      "file": "clip-6.mp4",
+      "name": "البلد القديمة.mp4",
+      "sub": null,
+      "cover": null
+    },
+    {
+      "file": "clip-7.mp4",
+      "name": "نهار ساطع.mp4",
+      "sub": "clip-7.srt",
+      "cover": null
+    }
   ]
 }
