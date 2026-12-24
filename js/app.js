@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = {
 const state = {
   items: [], queue: [], filter: 'all', sort: 'name', query: '',
   folder: '', demo: false, settings: { ...DEFAULT_SETTINGS }, favs: new Set(),
-  posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0, albums: [],
+  posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0, albums: [], hotkeys: [],
 };
 
 const grid = $('#grid');
@@ -62,6 +62,8 @@ async function loadState() {
   if (Array.isArray(favs)) state.favs = new Set(favs);
   const alb = await kvGet('albums');
   if (Array.isArray(alb)) state.albums = alb.filter((a) => a && a.id && Array.isArray(a.items));
+  const hk = await kvGet('hotkeys');
+  if (Array.isArray(hk)) state.hotkeys = hk.filter((h) => h && h.key && h.kind);
   const keys = await kvKeys();
   for (const k of keys) {
     if (typeof k === 'string' && k.startsWith('pos:')) {
@@ -84,6 +86,134 @@ function applyTheme() {
   $('#btnTheme').innerHTML = ICON[dark ? 'moon' : 'sun'];
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.content = dark ? '#0b1220' : '#efeae0';
+}
+
+/* ---------------------------------- hotkeys ---------------------------------- */
+const RESERVED = new Set(['V', 'ESCAPE', '*', 'MULTIPLY', '-', 'SUBTRACT', 'ARROWUP', 'ARROWDOWN', 'ARROWLEFT', 'ARROWRIGHT', 'ENTER', ' ', 'HOME', 'END', 'F', 'TAB', 'BACKSPACE']);
+
+function normalizeKey(e) {
+  const k = e.key;
+  if (/^F([1-9]|1[0-2])$/i.test(k)) return k.toUpperCase();
+  if (k && k.length === 1 && /[a-z0-9]/i.test(k)) return k.toUpperCase();
+  return null;
+}
+
+function conflictOf(k) {
+  if (RESERVED.has(k)) return `الزرار ${k} محجوز للبرنامج نفسه (V و Esc والنجمة والشَرطة والأسهم)`;
+  const alb = state.albums.find((a) => a.key === k);
+  if (alb) return `الزرار ${k} مستخدم في ألبوم «${alb.name}» — غيّر حرف الألبوم الأول`;
+  const h = state.hotkeys.find((x) => x.key === k);
+  if (h) return `الزرار ${k} مربوط بالفعل بـ«${h.label}»`;
+  return null;
+}
+
+function saveHotkeys() {
+  kvSet('hotkeys', state.hotkeys);
+  renderHotkeysList();
+  render();
+}
+
+function bindHotkey(kind, id, label) {
+  const m = $('#modal'), sheet = $('#modalSheet');
+  sheet.innerHTML = `<h3>اربط زرار</h3>
+    <p>دوس الزرار اللي عايزه يفتح «${esc(label)}» على طول. Esc للإلغاء.</p>
+    <div id="keyShow" style="font-size:40px;font-weight:800;text-align:center;padding:14px 0;color:var(--gold)">…</div>`;
+  m.hidden = false;
+  const show = $('#keyShow');
+  const onKey = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') { cleanup(); m.hidden = true; return; }
+    const k = normalizeKey(e);
+    if (!k) { show.textContent = 'الزرار ده مش مناسب'; return; }
+    const bad = conflictOf(k);
+    if (bad) {
+      show.textContent = k;
+      show.style.color = '#e08f7a';
+      show.style.fontSize = '22px';
+      show.textContent = bad;
+      return;
+    }
+    state.hotkeys = state.hotkeys.filter((h) => h.key !== k);
+    state.hotkeys.push({ key: k, kind, id, label });
+    cleanup();
+    m.hidden = true;
+    saveHotkeys();
+    toast(`الزرار ${k} بقى يفتح «${label}»`);
+  };
+  const cleanup = () => document.removeEventListener('keydown', onKey, true);
+  document.addEventListener('keydown', onKey, true);
+}
+
+function playHotkey(k) {
+  const h = state.hotkeys.find((x) => x.key === k);
+  if (!h) return false;
+  if (h.kind === 'item') {
+    const item = state.items.find((i) => i.id === h.id);
+    if (!item) { toast('الملف ده مش موجود في الفولدر الحالي'); return true; }
+    const list = visibleItems();
+    const idx = list.findIndex((i) => i.id === item.id);
+    if (idx >= 0) openAt(list, idx);
+    else openAt([item], 0);
+    return true;
+  }
+  const list = visibleItems().filter((i) => (h.id === '' ? true : i.rel.startsWith(h.id + '/')));
+  if (!list.length) { toast('مفيش ملفات في الفولدر ده'); return true; }
+  openAt(list, 0);
+  return true;
+}
+
+function foldersInLibrary() {
+  const map = new Map();
+  state.items.forEach((i) => {
+    const d = dirOf(i.rel);
+    map.set(d, (map.get(d) || 0) + 1);
+  });
+  return [...map.entries()].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n);
+}
+
+function pickFolderToBind() {
+  const dirs = foldersInLibrary();
+  const m = $('#modal'), sheet = $('#modalSheet');
+  const rows = dirs.map((d) => `<button class="item" data-d="${esc(d.id)}" style="display:flex;width:100%;gap:10px;align-items:center;padding:10px;border:none;background:transparent;color:var(--txt);font-size:14px;border-radius:9px;cursor:pointer;text-align:start">
+      <span style="flex:1">${d.id ? esc(d.id) : 'جذر الفولدر'}</span><span style="color:var(--dim);font-size:12px">${d.n} ملف</span></button>`).join('');
+  sheet.innerHTML = `<h3>اربط زرار لفولدر</h3><p>اختار الفولدر، وبعدها دوس الزرار اللي يفتحه.</p>
+    <div id="dirList" style="max-height:50vh;overflow:auto">${rows || '<p>مفيش فولدرات</p>'}</div>
+    <div class="row"><button class="btn" id="dirCancel">إلغاء</button></div>`;
+  m.hidden = false;
+  $('#dirCancel').onclick = () => { m.hidden = true; };
+  $$('#dirList [data-d]').forEach((b) => {
+    b.onclick = () => {
+      m.hidden = true;
+      const id = b.dataset.d;
+      bindHotkey('folder', id, id ? id : 'جذر الفولدر');
+    };
+  });
+}
+
+function renderHotkeysList() {
+  const el = $('#hkList');
+  if (!el) return;
+  el.innerHTML = '';
+  if (!state.hotkeys.length) {
+    el.innerHTML = '<p class="hint">مفيش مفاتيح سريعة. من كارت الفيلم: زر ＋ ثم «اربط زرار»، أو اربط فولدر كامل من هنا.</p>';
+    return;
+  }
+  state.hotkeys.slice().sort((a, b) => a.key.localeCompare(b.key)).forEach((h) => {
+    const row = document.createElement('div');
+    row.className = 'albrow';
+    const k = document.createElement('span');
+    k.textContent = h.key;
+    k.style.cssText = 'min-width:34px;text-align:center;border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-weight:800;color:var(--gold)';
+    const lab = document.createElement('span');
+    lab.style.cssText = 'flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    lab.textContent = (h.kind === 'folder' ? '📁 ' : '🎬 ') + h.label;
+    const del = document.createElement('button');
+    del.textContent = 'حذف';
+    del.onclick = () => { state.hotkeys = state.hotkeys.filter((x) => x !== h); saveHotkeys(); toast('اتشال المفتاح'); };
+    row.append(k, lab, del);
+    el.appendChild(row);
+  });
 }
 
 /* ---------------------------------- albums ---------------------------------- */
@@ -140,6 +270,11 @@ function openAlbumSwitcher(anchor) {
   add.innerHTML = '<span class="ck">＋</span><span>ألبوم جديد…</span>';
   add.onclick = () => { closeAlbumMenu(); newAlbum(); };
   m.appendChild(add);
+  const bind = document.createElement('button');
+  bind.className = 'item';
+  bind.innerHTML = '<span class="ck">⌨</span><span>اربط زرار يفتح الفيلم ده…</span>';
+  bind.onclick = () => { closeAlbumMenu(); bindHotkey('item', item.id, item.title); };
+  m.appendChild(bind);
   document.body.appendChild(m);
   const w = m.offsetWidth, hh = m.offsetHeight;
   m.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
@@ -193,6 +328,11 @@ function openAlbumMenu(item, anchor) {
   add.innerHTML = '<span class="ck">＋</span><span>ألبوم جديد…</span>';
   add.onclick = () => { closeAlbumMenu(); newAlbum(); };
   m.appendChild(add);
+  const bind = document.createElement('button');
+  bind.className = 'item';
+  bind.innerHTML = '<span class="ck">⌨</span><span>اربط زرار يفتح الفيلم ده…</span>';
+  bind.onclick = () => { closeAlbumMenu(); bindHotkey('item', item.id, item.title); };
+  m.appendChild(bind);
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect();
   m.style.left = Math.max(10, Math.min(window.innerWidth - m.offsetWidth - 10, r.left - m.offsetWidth / 2 + r.width / 2)) + 'px';
@@ -390,16 +530,16 @@ async function loadDemo() {
     const data = await res.json();
     const items = [];
     for (const c of data.clips) {
-      const url = 'demo/' + c.file;
+      const url = 'demo/' + c.file + '?v=' + VERSION;
       let size = 0;
       try { const h = await fetch(url, { method: 'HEAD' }); size = Number(h.headers.get('content-length')) || 0; } catch (e) {}
       const item = {
         id: 'demo/' + c.file, rel: 'demo/' + c.file, name: c.name, title: baseOf(c.name), ext: 'mp4',
-        size, mtime: 0, demo: true, coverUrl: c.cover ? 'demo/' + c.cover : null,
+        size, mtime: 0, demo: true, coverUrl: c.cover ? 'demo/' + c.cover + '?v=' + VERSION : null,
         getFile: async () => new File([await (await fetch(url)).blob()], c.name, { type: 'video/mp4' }),
         subs: c.sub ? [{
           label: 'عربي', name: c.sub,
-          getFile: async () => new File([await (await fetch('demo/' + c.sub)).text()], c.sub, { type: 'text/plain' }),
+          getFile: async () => new File([await (await fetch('demo/' + c.sub + '?v=' + VERSION)).text()], c.sub, { type: 'text/plain' }),
         }] : [],
       };
       items.push(item);
@@ -470,18 +610,26 @@ async function probe(item) {
       const vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
       const sc = Math.max(W / vw, H / vh);
       g.save();
-      try { g.filter = 'blur(26px) brightness(0.5)'; } catch (e) {}
+      try { g.filter = 'blur(30px) brightness(0.42) saturate(1.2)'; } catch (e) {}
       g.drawImage(v, (W - vw * sc) / 2, (H - vh * sc) / 2, vw * sc, vh * sc);
       g.restore();
       const fh = Math.round(W * vh / vw);
-      g.drawImage(v, 0, Math.round((H - fh) / 2), W, fh);
-      const grd = g.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, 'rgba(0,0,0,.42)');
-      grd.addColorStop(.4, 'rgba(0,0,0,0)');
-      grd.addColorStop(1, 'rgba(0,0,0,.55)');
+      const fy = Math.round((H - fh) * 0.34);
+      g.drawImage(v, 0, fy, W, fh);
+      const grd = g.createLinearGradient(0, fy + fh - 40, 0, H);
+      grd.addColorStop(0, 'rgba(7,10,17,0)');
+      grd.addColorStop(.45, 'rgba(7,10,17,.82)');
+      grd.addColorStop(1, 'rgba(7,10,17,.97)');
       g.fillStyle = grd;
-      g.fillRect(0, 0, W, H);
-      out.poster = c.toDataURL('image/jpeg', 0.76);
+      g.fillRect(0, fy + fh - 40, W, H - fy - fh + 40);
+      const top = g.createLinearGradient(0, 0, 0, fy + 30);
+      top.addColorStop(0, 'rgba(7,10,17,.65)');
+      top.addColorStop(1, 'rgba(7,10,17,0)');
+      g.fillStyle = top;
+      g.fillRect(0, 0, W, fy + 30);
+      g.fillStyle = 'rgba(226,188,102,.85)';
+      g.fillRect(Math.round(W * 0.08), fy + fh + 26, 64, 4);
+      out.poster = c.toDataURL('image/jpeg', 0.78);
       state.posters.set(item.id, out.poster);
     } catch (e) { /* no frame */ }
   } catch (e) {
@@ -596,6 +744,8 @@ function cardEl(item, list, i) {
   const pct = pos && pos.d ? Math.min(100, (pos.t / pos.d) * 100) : 0;
   const fav = state.favs.has(item.id);
   const inAlbums = state.albums.some((a) => a.items.includes(item.id));
+  const hkRec = state.hotkeys.find((h) => h.kind === 'item' && h.id === item.id);
+  const hk = hkRec ? hkRec.key : '';
   el.innerHTML = `
     <div class="poster">
       <div class="ph"></div>
@@ -603,6 +753,7 @@ function cardEl(item, list, i) {
       <button class="fav${fav ? ' on' : ''}" title="مفضلة">${ICON[fav ? 'starOn' : 'star']}</button>
       <button class="alb${inAlbums ? ' has' : ''}" title="ضيف لألبوم">${inAlbums ? '✓' : '＋'}</button>
       <div class="play"><i>${ICON.play}</i></div>
+      ${hk ? `<span class="hk" title="زرار ${esc(hk)}">${esc(hk)}</span>` : ''}
       <div class="prog"><i style="width:${pct}%"></i></div>
     </div>
     <div class="meta"><h3>${esc(item.title)}</h3><p>${infoLine(item)}</p></div>`;
@@ -695,10 +846,14 @@ grid.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (!$('#modal').hidden) return;
   const wallOpen = document.body.classList.contains('wall-open');
   if (player.isOpen && !wallOpen) return;
   if (!player.isOpen && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); toggleWall(); return; }
   if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); openAlbumSwitcher(); return; }
+  if (!player.isOpen && e.key.length === 1 && /[a-z0-9]/i.test(e.key)) {
+    if (playHotkey(e.key.toUpperCase())) { e.preventDefault(); return; }
+  }
   if (!player.isOpen && e.key.length === 1 && /[a-z]/i.test(e.key)) {
     const K = e.key.toUpperCase();
     const alb = state.albums.find((a) => a.key === K);
@@ -819,6 +974,9 @@ async function init() {
   renderAlbumsList();
   const bna = $('#btnNewAlbum');
   if (bna) bna.onclick = () => newAlbum();
+  renderHotkeysList();
+  const bfb = $('#btnBindFolder');
+  if (bfb) bfb.onclick = () => pickFolderToBind();
   $('#btnTheme').onclick = () => {
     const cur = document.documentElement.dataset.theme === 'day' ? 'day' : 'night';
     state.settings.theme = cur === 'day' ? 'night' : 'day';

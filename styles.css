@@ -379,3 +379,10 @@ html[data-theme="day"] .chip .key{background:rgba(0,0,0,.08); border-color:rgba(
 .albrow input[type=text]{flex:1; padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--bg2); color:var(--txt); font-size:13px; font-family:inherit}
 .albrow button{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:6px 9px;cursor:pointer;font-size:12px}
 .albrow button:hover{color:#e08f7a;border-color:#e08f7a}
+
+.poster .hk{
+  position:absolute; bottom:12px; inset-inline-start:9px; z-index:3;
+  min-width:22px; height:22px; padding:0 5px; display:inline-grid; place-items:center;
+  border-radius:6px; background:rgba(226,188,102,.92); color:#20180a;
+  font-size:12px; font-weight:800; box-shadow:0 3px 10px rgba(0,0,0,.4)
+}
