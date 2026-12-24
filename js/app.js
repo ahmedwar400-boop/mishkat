@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 13;
+const VERSION = 14;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -631,8 +631,7 @@ let posterBusy = 0;
 function queuePosters() {
   posterQueue.length = 0;
   state.items.forEach((it) => {
-    if (it.coverUrl) return;
-    if (state.posters.has(it.id)) return;
+    if (state.posters.has(it.id) && it.duration) return;
     posterQueue.push(it);
   });
   pumpPosters();
@@ -677,6 +676,7 @@ async function probe(item) {
     out.duration = isFinite(v.duration) ? v.duration : 0;
     out.width = v.videoWidth; out.height = v.videoHeight;
     try {
+      if (item.coverUrl) throw new Error('cover');
       v.currentTime = Math.min(Math.max((out.duration || 10) * 0.22, 1), 45);
       await once(v, 'seeked', 12000);
       if (!out.duration && isFinite(v.duration)) out.duration = v.duration;
