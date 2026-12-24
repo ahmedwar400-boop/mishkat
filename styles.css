@@ -507,3 +507,16 @@ html[data-theme="day"] .cslide:not(.cur){box-shadow:0 10px 26px rgba(60,45,20,.1
   .vol input{width:46px}
   .btn.pill .lbl{display:none}
 }
+
+/* ---------- shortcuts panel + hint line ---------- */
+.keyshelp h4{margin:14px 0 6px;font-size:13px;color:var(--dim);font-weight:700}
+.keyshelp table{width:100%;border-collapse:collapse;font-size:13.5px}
+.keyshelp td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+html[data-theme="day"] .keyshelp td{border-bottom-color:rgba(0,0,0,.08)}
+.keyshelp td:first-child{width:38%;white-space:nowrap}
+kbd{font-family:inherit;font-size:12.5px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);
+  border-radius:7px;padding:2px 7px;font-weight:700}
+html[data-theme="day"] kbd{background:rgba(0,0,0,.06);border-color:rgba(0,0,0,.12)}
+.keysline{font-size:11.5px;color:var(--dim);margin-inline-start:auto}
+.keysline b{color:var(--txt);font-weight:700}
+@media (max-width:900px){.keysline{display:none}}

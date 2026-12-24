@@ -1,8 +1,29 @@
-import { ICON } from './icons.js?v=38';
-import { parseSubtitles, SubtitleView } from './subs.js?v=38';
+import { ICON } from './icons.js?v=39';
+import { parseSubtitles, SubtitleView } from './subs.js?v=39';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// The physical key wins over e.key, so shortcuts still work on an Arabic (or any) layout.
+export function keyLetter(e) {
+  const code = e.code || '';
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  const k = e.key || '';
+  return k.length === 1 ? k.toLowerCase() : k;
+}
+
+const TEXT_TYPES = new Set(['text', 'search', 'email', 'password', 'number', 'tel', 'url', 'date']);
+// only real typing swallows shortcuts; sliders, buttons and checkboxes do not
+export function isTextEntry(el) {
+  if (!el || !el.tagName) return false;
+  const t = el.tagName.toLowerCase();
+  if (t === 'textarea') return true;
+  if (el.isContentEditable) return true;
+  if (t === 'select') return true;
+  if (t === 'input') return TEXT_TYPES.has((el.type || 'text').toLowerCase());
+  return false;
+}
 
 export function fmtTime(sec) {
   if (!isFinite(sec) || sec < 0) sec = 0;
@@ -123,7 +144,9 @@ export class Player {
 
     document.addEventListener('keydown', (e) => {
       if (!this.isOpen) return;
-      if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
+      if (isTextEntry(e.target)) return;   // typing in the search box keeps its letters
+      const md = document.getElementById('modal');
+      if (md && !md.hidden) return;        // a dialog owns the keyboard
       this._keys(e);
     });
 
@@ -152,23 +175,22 @@ export class Player {
 
   _keys(e) {
     const v = this.video;
-    const k = e.key;
-    if (document.body.classList.contains('wall-open') && k !== 'v' && k !== 'V' && k !== 'Escape') return;
-    if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); this.toggle(); }
-    else if (k === 'ArrowRight') { e.preventDefault(); this.seekBy(e.shiftKey ? 30 : 5); }
-    else if (k === 'ArrowLeft') { e.preventDefault(); this.seekBy(e.shiftKey ? -30 : -5); }
-    else if (k === 'ArrowUp') { e.preventDefault(); this.setVolume(Math.min(this.settings.maxBoost, Number($('#vol', this.root).value) + 10)); }
-    else if (k === 'ArrowDown') { e.preventDefault(); this.setVolume(Math.max(0, Number($('#vol', this.root).value) - 10)); }
-    else if (k === 'm' || k === 'M') this.toggleMute();
-    else if (k === 'f' || k === 'F') this.toggleFull();
-    else if (k === 'n' || k === 'N') this.step(1);
-    else if (k === 'p' || k === 'P') this.step(-1);
-    else if (k === 's' || k === 'S') this.toggleSubs();
-    else if (k === 'r') this.rotate(90);
-    else if (k === 'R') this.rotate(-90);
-    else if (k === 'h' || k === 'H') this.toggleFlip();
+    const k = keyLetter(e);
+    if (document.body.classList.contains('wall-open') && k !== 'v' && k !== 'Escape') return;
+    if (k === ' ' || k === 'k') { e.preventDefault(); this.toggle(); }
+    else if (k === 'ArrowRight') { if (!(e.target instanceof HTMLInputElement)) { e.preventDefault(); this.seekBy(e.shiftKey ? 30 : 5); } }
+    else if (k === 'ArrowLeft') { if (!(e.target instanceof HTMLInputElement)) { e.preventDefault(); this.seekBy(e.shiftKey ? -30 : -5); } }
+    else if (k === 'ArrowUp') { if (!(e.target instanceof HTMLInputElement)) { e.preventDefault(); this.setVolume(Math.min(this.settings.maxBoost, Number($('#vol', this.root).value) + 10)); } }
+    else if (k === 'ArrowDown') { if (!(e.target instanceof HTMLInputElement)) { e.preventDefault(); this.setVolume(Math.max(0, Number($('#vol', this.root).value) - 10)); } }
+    else if (k === 'm') this.toggleMute();
+    else if (k === 'f') this.toggleFull();
+    else if (k === 'n') this.step(1);
+    else if (k === 'p') this.step(-1);
+    else if (k === 's') this.toggleSubs();
+    else if (k === 'r') this.rotate(e.shiftKey ? -90 : 90);
+    else if (k === 'h') this.toggleFlip();
     else if (k === '0') this.resetTransform();
-    else if (k === 'v' || k === 'V') { this.ctx.onToggleWall && this.ctx.onToggleWall(); }
+    else if (k === 'v') { this.ctx.onToggleWall && this.ctx.onToggleWall(); }
     else if (k === 'Escape') {
       if (this._menuEl) this.closeMenu();
       else if (document.body.classList.contains('wall-open')) this.ctx.onToggleWall && this.ctx.onToggleWall(false);

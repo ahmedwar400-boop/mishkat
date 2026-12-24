@@ -1,8 +1,8 @@
-import { ICON } from './icons.js?v=38';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=38';
-import { Player, fmtTime } from './player.js?v=38';
+import { ICON } from './icons.js?v=39';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=39';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=39';
 
-const VERSION = 38;
+const VERSION = 39;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -487,6 +487,42 @@ function askText({ title, value = '', placeholder = '', ok = 'حفظ' }, cb) {
     if (e.key === 'Enter') { const v = inp.value.trim(); close(); cb(v); }
     if (e.key === 'Escape') close();
   };
+}
+
+const KEYS_WALL = [
+  ['V', 'المستعرض فوق الفيلم (أو رجوع للفيلم)'],
+  ['← →', 'تنقّل بين الأغلفة'],
+  ['Enter أو Space', 'تشغيل الغلاف اللي في النص'],
+  ['عجلة الماوس', 'الغلاف اللي بعده / اللي قبله'],
+  ['*', 'الألبوم الخاص'],
+  ['-', 'إخفاء الألبوم الخاص'],
+  ['؟', 'قائمة الاختصارات دي'],
+];
+const KEYS_PLAYER = [
+  ['Space أو K', 'تشغيل / إيقاف'],
+  ['← →', '٥ ثواني (مع Shift: ٣٠)'],
+  ['↑ ↓', 'الصوت'],
+  ['M', 'كتم'],
+  ['F', 'ملء الشاشة'],
+  ['N / P', 'اللي بعده / اللي قبله'],
+  ['S', 'الترجمة'],
+  ['R / Shift+R', 'تدوير ٩٠° / بالعكس'],
+  ['H', 'مرايا أفقية'],
+  ['0', 'رجوع الصورة لطبيعتها'],
+  ['Esc', 'إغلاق اللي مفتوح'],
+];
+
+function showKeys() {
+  const m = $('#modal'), sheet = $('#modalSheet');
+  const rows = (arr) => arr.map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('');
+  sheet.innerHTML = `<h3>الاختصارات</h3>
+    <div class="keyshelp">
+      <h4>في المستعرض</h4><table>${rows(KEYS_WALL)}</table>
+      <h4>في المشغّل</h4><table>${rows(KEYS_PLAYER)}</table>
+    </div>
+    <div class="row"><button class="btn primary" id="kkClose">تمام</button></div>`;
+  m.hidden = false;
+  $('#kkClose').onclick = () => { m.hidden = true; };
 }
 
 function confirmBox(title, text, ok, cb) {
@@ -1100,36 +1136,42 @@ function bindCarouselWheel() {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (!$('#modal').hidden) return;
+  const k = keyLetter(e);
+  const typing = isTextEntry(e.target);
+  if (!$('#modal').hidden) {
+    if (e.key === 'Escape' || k === 'Escape') { $('#modal').hidden = true; }
+    return;
+  }
+  if (e.key === '?' || e.key === '؟' || (k === '?' )) { e.preventDefault(); showKeys(); return; }
   const wallOpen = document.body.classList.contains('wall-open');
+  if (typing && e.key !== 'Escape') return;          // letters belong to the search box
   if (player.isOpen && !wallOpen) return;
-  if (!player.isOpen && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); toggleWall(); return; }
+  if (!player.isOpen && k === 'v') { e.preventDefault(); toggleWall(); return; }
   if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); revealPrivate(true); return; }
-  if (!player.isOpen && state.view === 'carousel' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ')) {
+  if (!player.isOpen && state.view === 'carousel' && (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Enter' || k === ' ')) {
     e.preventDefault();
-    if (e.key === 'Enter' || e.key === ' ') { openAt(state.queue, state.sel); return; }
+    if (k === 'Enter' || k === ' ') { openAt(state.queue, state.sel); return; }
     const n = state.queue.length;
-    if (n) state.sel = e.key === 'ArrowLeft' ? (state.sel + 1) % n : ((state.sel - 1) % n + n) % n;
+    if (n) state.sel = k === 'ArrowLeft' ? (state.sel + 1) % n : ((state.sel - 1) % n + n) % n;
     render();
     return;
   }
-  if (!player.isOpen && e.key.length === 1 && /[a-z0-9]/i.test(e.key)) {
-    if (playHotkey(e.key.toUpperCase())) { e.preventDefault(); return; }
+  if (!player.isOpen && k.length === 1 && /[a-z0-9]/.test(k)) {
+    if (playHotkey(k.toUpperCase())) { e.preventDefault(); return; }
   }
-  if (!player.isOpen && e.key.length === 1 && /[a-z]/i.test(e.key)) {
-    const K = e.key.toUpperCase();
+  if (!player.isOpen && k.length === 1 && /[a-z]/.test(k)) {
+    const K = k.toUpperCase();
     const alb = allAlbums().find((a) => a.key === K);
     if (alb) { e.preventDefault(); setFilter(state.filter === 'album:' + alb.id ? 'all' : 'album:' + alb.id); return; }
     if (K === 'F') { e.preventDefault(); setFilter(state.filter === 'fav' ? 'all' : 'fav'); return; }
   }
   if (!player.isOpen && (e.key === '-' || e.key === 'Subtract')) { e.preventDefault(); closeAlbumMenu(); revealPrivate(false); return; }
-  if (!player.isOpen && e.key === 'Escape') {
+  if (!player.isOpen && (e.key === 'Escape' || k === 'Escape')) {
     if (albumState.el) { closeAlbumMenu(); return; }
     if (state.showPrivate) { revealPrivate(false); return; }
     if (wallOpen) { toggleWall(false); return; }
   }
-  if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
-  if (state.view === 'grid' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+  if (state.view === 'grid' && (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'ArrowUp')) {
     if (!document.activeElement || !grid.contains(document.activeElement)) {
       e.preventDefault(); focusCard(state.focusIdx);
     }
@@ -1178,6 +1220,7 @@ function bindDrawer() {
   $('#btnForget').onclick = async () => { await kvDel('handle:root'); state.items = []; render(); toast('نسيت الفولدر'); };
 
   $('#btnSettings').onclick = () => { $('#drawer').hidden = false; };
+  const bk = $('#btnKeys'); if (bk) bk.onclick = () => showKeys();
   $('#dClose').onclick = () => { $('#drawer').hidden = true; };
 }
 

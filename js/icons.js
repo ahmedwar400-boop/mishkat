@@ -24,5 +24,6 @@ export const ICON = {
   warn: s('<path d="M12 3l9.5 17H2.5zm-1 5.5h2v6h-2zm0 7.5h2v2h-2z"/>'),
   rotate: s('<path d="M12 4a8 8 0 018 8h2.6l-3.4 4-3.4-4H18a6 6 0 10-1.8 4.3l-1.4 1.4A8 8 0 1112 4z"/>'),
   flip: s('<path d="M11 3v18H3V3zm2 0h8v18h-8zm1.8 2v14h4.4V5z"/>'),
+  kbd: s('<path d="M3 6h18v12H3zm2 2v8h14V8z"/><path d="M6 9.5h2v1.5H6zM9.5 9.5h2v1.5h-2zM13 9.5h2v1.5h-2zM16.5 9.5h2v1.5h-2zM6 12.5h2V14H6zM9.5 12.5h6V14h-6zM16.5 12.5h2V14h-2z" opacity=".9"/>'),
   restart: s('<path d="M12 5V2L7 6l5 4V7a5 5 0 11-5 5H5a7 7 0 107-7z"/>'),
 };

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=38">
+<link rel="stylesheet" href="styles.css?v=39">
 </head>
 <body>
 
@@ -39,6 +39,7 @@
     <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="دوّر على فيلم…" autocomplete="off"></label>
     <span class="count" id="count"></span>
     <button id="btnFolder" class="btn primary"><span data-icon="folder"></span> فولدر</button>
+    <button id="btnKeys" class="btn icon" title="الاختصارات (؟)"><span data-icon="kbd"></span></button>
     <button id="btnTheme" class="btn icon" title="نهار / ليل"><span data-icon="moon"></span></button>
     <button id="btnSettings" class="btn icon" title="الإعدادات"><span data-icon="gear"></span></button>
   </div>
@@ -76,7 +77,7 @@
   </div>
 </section>
 
-<footer class="foot"><span id="libInfo"></span></footer>
+<footer class="foot"><span id="libInfo"></span><span class="keysline"><b>V</b> المستعرض · <b>Enter</b> تشغيل · <b>← →</b> تنقّل · <b>عجلة الماوس</b> تبدّل · <b>؟</b> الاختصارات</span></footer>
 <div class="wallhint" id="wallHint">اضغط <b>V</b> أو <b>Esc</b> ترجع للفيلم</div>
 </div>
 
@@ -220,6 +221,6 @@
 <div id="toast" class="toast"></div>
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
-<script type="module" src="js/app.js?v=38"></script>
+<script type="module" src="js/app.js?v=39"></script>
 </body>
 </html>
