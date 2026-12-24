@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
 
@@ -21,7 +21,7 @@
   </div>
 
   <select id="navSel" class="btn-sel navsel" title="القسم">
-    <option value="viewers">المستعرض</option>
+    <option value="viewers">المكتبة</option>
     <option value="doors">الأبواب</option>
     <option value="fav">المفضلة</option>
     <option value="files">الملفات</option>
@@ -29,7 +29,7 @@
   </select>
 
   <nav class="tabs" id="tabs" hidden>
-    <button class="tab on" data-tab="viewers">المستعرض</button>
+    <button class="tab on" data-tab="viewers">المكتبة</button>
     <button class="tab" data-tab="doors">الأبواب</button>
     <button class="tab" data-tab="fav">المفضلة</button>
     <button class="tab" data-tab="covers">الأغلفة</button>
@@ -78,11 +78,11 @@
   <div id="cLine" class="cline"></div>
 </div>
 <div id="listview" class="listview" hidden></div>
-<main id="grid" class="grid" tabindex="0" aria-label="مكتبة الأفلام"></main>
+<main id="grid" class="grid" tabindex="0" aria-label="المكتبة"></main>
 
 <section id="empty" class="empty" hidden>
   <div class="box">
-    <h2>مكتبتك فاضية</h2>
+    <h2>المكتبة فاضية</h2>
     <p>اختار فولدر الأفلام من جهازك، وهنقرأ الملفات ونعمل بوستر لكل واحد من الفيلم نفسه.<br>الفولدر بيفضل محفوظ، وأول ما تفتح البرنامج تاني بيلاقيه.</p>
     <div class="row">
       <button class="btn primary" id="btnPick2"><span data-icon="folder"></span> اختار فولدر</button>
@@ -246,6 +246,6 @@
 <div id="toast" class="toast"></div>
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
-<script type="module" src="js/app.js?v=47"></script>
+<script type="module" src="js/app.js?v=48"></script>
 </body>
 </html>

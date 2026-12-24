@@ -2,7 +2,7 @@ import { ICON } from './icons.js?v=43';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=43';
 import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=43';
 
-const VERSION = 47;
+const VERSION = 48;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -508,7 +508,7 @@ const KEYS_PLAYER = [
   ['N / P', 'الملف اللي بعده / اللي قبله'],
   ['S', 'الترجمة تظهر وتختفي'],
   ['V', 'شريط المشغّل يختفي ويظهر'],
-  ['G', 'المستعرض (شبكة الأغلفة) فوق الفيلم'],
+  ['G', 'المكتبة فوق الفيلم (شبكة الأغلفة)'],
   ['R / Shift+R', 'الصورة تلفّ ٩٠° يمين أو شمال'],
   ['H', 'مرايا: الصورة تنقلب أفقي'],
   ['0', 'الصورة ترجع طبيعية'],
@@ -520,7 +520,7 @@ function showKeys() {
   const rows = (arr) => arr.map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('');
   sheet.innerHTML = `<h3>الاختصارات</h3>
     <div class="keyshelp">
-      <h4>في المستعرض</h4><table>${rows(KEYS_WALL)}</table>
+      <h4>في المكتبة</h4><table>${rows(KEYS_WALL)}</table>
       <h4>في المشغّل</h4><table>${rows(KEYS_PLAYER)}</table>
     </div>
     <div class="row"><button class="btn primary" id="kkClose">تمام</button></div>`;
@@ -872,7 +872,7 @@ function render() {
   grid.style.display = has && state.view === 'grid' ? '' : 'none';
   $('#listview').hidden = !has || state.view !== 'list';
   if (!has) {
-    emptyEl.querySelector('h2').textContent = state.items.length ? 'مفيش حاجة بالفلتر ده' : 'مكتبتك فاضية';
+    emptyEl.querySelector('h2').textContent = state.items.length ? 'مفيش حاجة بالفلتر ده' : 'المكتبة فاضية';
     $('#count').textContent = state.items.length ? `${state.items.length} ملف` : '';
     return;
   }
