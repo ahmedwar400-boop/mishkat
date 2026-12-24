@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 26;
+const VERSION = 27;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -741,6 +741,7 @@ function once(el, ev, ms) {
 }
 
 function paintCard(item) {
+  if (state.view === 'carousel' && state.queue.length) renderCarousel(state.queue);
   const el = grid.querySelector(`.card[data-id="${cssq(item.id)}"]`);
   if (!el) return;
   const ph = el.querySelector('.ph');
