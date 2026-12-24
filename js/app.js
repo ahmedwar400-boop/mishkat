@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 7;
+const VERSION = 8;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = {
 const state = {
   items: [], queue: [], filter: 'all', sort: 'name', query: '',
   folder: '', demo: false, settings: { ...DEFAULT_SETTINGS }, favs: new Set(),
-  posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0, albums: [], hotkeys: [],
+  posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0, albums: [], hotkeys: [], showPrivate: false,
 };
 
 const grid = $('#grid');
@@ -228,6 +228,11 @@ function renderHotkeysList() {
     const lab = document.createElement('span');
     lab.style.cssText = 'flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     lab.textContent = (h.kind === 'folder' ? '📁 ' : '🎬 ') + h.label;
+    const pv = document.createElement('button');
+    pv.textContent = a.private ? '★ خاص' : '☆ عام';
+    pv.title = 'ألبوم خاص يبان بس لما تدوس النجمة *';
+    pv.style.color = a.private ? 'var(--gold)' : '';
+    pv.onclick = () => { a.private = !a.private; saveAlbums(); render(); toast(a.private ? 'الألبوم بقى خاص — يظهر بالنجمة *' : 'الألبوم بقى ظاهر'); };
     const del = document.createElement('button');
     del.textContent = 'حذف';
     del.onclick = () => { state.hotkeys = state.hotkeys.filter((x) => x !== h); saveHotkeys(); toast('اتشال المفتاح'); };
@@ -260,7 +265,7 @@ function renderChips() {
     { f: 'fav', label: 'المفضلة', key: '★' },
     { f: 'new', label: 'لسه ما اتفرجتش' },
     { f: 'cont', label: 'مكمّل' },
-    ...state.albums.map((a) => ({ f: 'album:' + a.id, label: a.name, key: a.key })),
+    ...state.albums.filter((a) => !a.private || state.showPrivate).map((a) => ({ f: 'album:' + a.id, label: (a.private ? '★ ' : '') + a.name, key: a.key })),
   ];
   el.innerHTML = rows.map((x) => `<button class="chip${state.filter === x.f ? ' on' : ''}" data-f="${esc(x.f)}">${esc(x.label)}${x.key ? `<span class="key">${esc(x.key)}</span>` : ''}</button>`).join('')
     + '<button class="chip add" id="chipAddAlbum">＋ ألبوم</button>';
@@ -283,7 +288,7 @@ function openAlbumSwitcher(anchor) {
     m.appendChild(b);
   };
   mk('المفضلة', '★', state.filter === 'fav', () => setFilter('fav'));
-  state.albums.forEach((a) => mk(a.name, a.key || '—', state.filter === 'album:' + a.id, () => setFilter('album:' + a.id)));
+  state.albums.filter((a) => !a.private || state.showPrivate).forEach((a) => mk((a.private ? '★ ' : '') + a.name, a.key || '—', state.filter === 'album:' + a.id, () => setFilter('album:' + a.id)));
   mk('كل الملفات', '', state.filter === 'all', () => setFilter('all'));
   const add = document.createElement('button');
   add.className = 'item';
@@ -301,6 +306,23 @@ function openAlbumSwitcher(anchor) {
   m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 60)) + 'px';
   albumState.el = m;
   setTimeout(() => document.addEventListener('pointerdown', albumOutside), 10);
+}
+
+function revealPrivate(on) {
+  if (state.showPrivate === on) {
+    if (!on) closeAlbumMenu();
+    return;
+  }
+  state.showPrivate = on;
+  const hidden = state.albums.filter((a) => a.private);
+  if (on && !hidden.length) { toast('مفيش ألبومات خاصة'); return; }
+  renderChips();
+  render();
+  if (on) toast(`الألبومات الخاصة ظاهرة (${hidden.length}) — اضغط - تقفلها`);
+  else if (state.filter.startsWith('album:')) {
+    const cur = state.albums.find((a) => 'album:' + a.id === state.filter);
+    if (cur && cur.private) setFilter('all');
+  }
 }
 
 function setFilter(f) {
@@ -406,6 +428,11 @@ function renderAlbumsList() {
       a.key = sel.value;
       saveAlbums();
     };
+    const pv = document.createElement('button');
+    pv.textContent = a.private ? '★ خاص' : '☆ عام';
+    pv.title = 'ألبوم خاص يبان بس لما تدوس النجمة *';
+    pv.style.color = a.private ? 'var(--gold)' : '';
+    pv.onclick = () => { a.private = !a.private; saveAlbums(); render(); toast(a.private ? 'الألبوم بقى خاص — يظهر بالنجمة *' : 'الألبوم بقى ظاهر'); };
     const del = document.createElement('button');
     del.textContent = 'حذف';
     del.onclick = () => confirmBox('حذف ألبوم', `تحذف «${a.name}»؟ الملفات نفسها مش هتتأثر.`, 'احذف', () => {
@@ -415,7 +442,7 @@ function renderAlbumsList() {
       render();
       toast('اتحذف الألبوم');
     });
-    row.append(name, sel, del);
+    row.append(name, sel, pv, del);
     el.appendChild(row);
   });
 }
@@ -870,7 +897,7 @@ document.addEventListener('keydown', (e) => {
   const wallOpen = document.body.classList.contains('wall-open');
   if (player.isOpen && !wallOpen) return;
   if (!player.isOpen && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); toggleWall(); return; }
-  if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); openAlbumSwitcher(); return; }
+  if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); revealPrivate(true); return; }
   if (!player.isOpen && e.key.length === 1 && /[a-z0-9]/i.test(e.key)) {
     if (playHotkey(e.key.toUpperCase())) { e.preventDefault(); return; }
   }
@@ -880,9 +907,10 @@ document.addEventListener('keydown', (e) => {
     if (alb) { e.preventDefault(); setFilter(state.filter === 'album:' + alb.id ? 'all' : 'album:' + alb.id); return; }
     if (K === 'F') { e.preventDefault(); setFilter(state.filter === 'fav' ? 'all' : 'fav'); return; }
   }
-  if (!player.isOpen && (e.key === '-' || e.key === 'Subtract')) { e.preventDefault(); closeAlbumMenu(); return; }
+  if (!player.isOpen && (e.key === '-' || e.key === 'Subtract')) { e.preventDefault(); closeAlbumMenu(); revealPrivate(false); return; }
   if (!player.isOpen && e.key === 'Escape') {
     if (albumState.el) { closeAlbumMenu(); return; }
+    if (state.showPrivate) { revealPrivate(false); return; }
     if (wallOpen) { toggleWall(false); return; }
   }
   if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;

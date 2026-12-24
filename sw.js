@@ -1,12 +1,12 @@
-const V = 7;
+const V = 8;
 const CACHE = 'mishkat-v' + V;
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'version.json',
-  'js/app.js', 'js/player.js', 'js/db.js', 'js/subs.js', 'js/icons.js',
+  'styles.css?v=' + V, 'js/app.js?v=' + V, 'js/player.js', 'js/db.js', 'js/subs.js', 'js/icons.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'demo/index.json', 'demo/clip-1.mp4', 'demo/clip-2.mp4', 'demo/clip-3.mp4',
+  'demo/index.json?v=' + V, 'demo/clip-1.mp4', 'demo/clip-2.mp4', 'demo/clip-3.mp4',
   'demo/clip-4.mp4', 'demo/clip-5.mp4', 'demo/clip-6.mp4',
-  'demo/clip-1.srt', 'demo/clip-2.srt', 'demo/clip-2.jpg', 'demo/clip-5.jpg'
+  'demo/clip-1.srt', 'demo/clip-2.srt', 'demo/clip-2.jpg?v=' + V, 'demo/clip-5.jpg?v=' + V
 ];
 
 self.addEventListener('install', (e) => {
@@ -28,8 +28,9 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   // never intercept range requests (video seeking)
   if (req.headers.has('range')) return;
+  const isNav = req.mode === 'navigate';
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
+    caches.match(req, isNav ? { ignoreSearch: true } : {}).then((hit) => {
       if (hit) return hit;
       return fetch(req).then((res) => {
         if (res && res.ok) {
