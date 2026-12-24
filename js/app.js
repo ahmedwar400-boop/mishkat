@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 8;
+const VERSION = 9;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = {
 const state = {
   items: [], queue: [], filter: 'all', sort: 'name', query: '',
   folder: '', demo: false, settings: { ...DEFAULT_SETTINGS }, favs: new Set(),
-  posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0, albums: [], hotkeys: [], showPrivate: false,
+  posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0, albums: [], pAlbums: [], hotkeys: [], showPrivate: false,
 };
 
 const grid = $('#grid');
@@ -61,7 +61,7 @@ async function loadState() {
   const favs = await kvGet('favs');
   if (Array.isArray(favs)) state.favs = new Set(favs);
   const alb = await kvGet('albums');
-  if (Array.isArray(alb)) state.albums = alb.filter((a) => a && a.id && Array.isArray(a.items));
+  if (Array.isArray(alb)) state.albums = alb.filter((a) => a && a.id && Array.isArray(a.items) && !a.private);
   const hk = await kvGet('hotkeys');
   if (Array.isArray(hk)) state.hotkeys = hk.filter((h) => h && h.key && h.kind);
   const keys = await kvKeys();
@@ -100,7 +100,7 @@ function normalizeKey(e) {
 
 function conflictOf(k) {
   if (RESERVED.has(k)) return `الزرار ${k} محجوز للبرنامج نفسه (V و Esc والنجمة والشَرطة والأسهم)`;
-  const alb = state.albums.find((a) => a.key === k);
+  const alb = allAlbums().find((a) => a.key === k);
   if (alb) return `الزرار ${k} مستخدم في ألبوم «${alb.name}» — غيّر حرف الألبوم الأول`;
   const h = state.hotkeys.find((x) => x.key === k);
   if (h) return `الزرار ${k} مربوط بالفعل بـ«${h.label}»`;
@@ -232,7 +232,22 @@ function renderHotkeysList() {
     pv.textContent = a.private ? '★ خاص' : '☆ عام';
     pv.title = 'ألبوم خاص يبان بس لما تدوس النجمة *';
     pv.style.color = a.private ? 'var(--gold)' : '';
-    pv.onclick = () => { a.private = !a.private; saveAlbums(); render(); toast(a.private ? 'الألبوم بقى خاص — يظهر بالنجمة *' : 'الألبوم بقى ظاهر'); };
+    pv.onclick = () => {
+      if (!a.private) {
+        state.albums = state.albums.filter((x) => x.id !== a.id);
+        a.private = true;
+        state.pAlbums.push(a);
+        state.showPrivate = true;
+        saveAlbums(); render();
+        toast('الألبوم بقى خاص — في الذاكرة بس، وبيتشال أول ما تقفل البرنامج');
+      } else {
+        state.pAlbums = state.pAlbums.filter((x) => x.id !== a.id);
+        a.private = false;
+        state.albums.push(a);
+        saveAlbums(); render();
+        toast('الألبوم بقى ظاهر ومحفوظ');
+      }
+    };
     const del = document.createElement('button');
     del.textContent = 'حذف';
     del.onclick = () => { state.hotkeys = state.hotkeys.filter((x) => x !== h); saveHotkeys(); toast('اتشال المفتاح'); };
@@ -251,8 +266,16 @@ function freeKey() {
   return ALBUM_KEYS.find((k) => !used.has(k)) || '';
 }
 
+function allAlbums() { return state.albums.concat(state.pAlbums); }
+
+function privateIds() {
+  const set = new Set();
+  state.pAlbums.forEach((a) => a.items.forEach((id) => set.add(id)));
+  return set;
+}
+
 function saveAlbums() {
-  kvSet('albums', state.albums);
+  kvSet('albums', state.albums.filter((a) => !a.private));
   renderChips();
   renderAlbumsList();
 }
@@ -265,7 +288,7 @@ function renderChips() {
     { f: 'fav', label: 'المفضلة', key: '★' },
     { f: 'new', label: 'لسه ما اتفرجتش' },
     { f: 'cont', label: 'مكمّل' },
-    ...state.albums.filter((a) => !a.private || state.showPrivate).map((a) => ({ f: 'album:' + a.id, label: (a.private ? '★ ' : '') + a.name, key: a.key })),
+    ...allAlbums().filter((a) => !a.private || state.showPrivate).map((a) => ({ f: 'album:' + a.id, label: (a.private ? '★ ' : '') + a.name, key: a.key })),
   ];
   el.innerHTML = rows.map((x) => `<button class="chip${state.filter === x.f ? ' on' : ''}" data-f="${esc(x.f)}">${esc(x.label)}${x.key ? `<span class="key">${esc(x.key)}</span>` : ''}</button>`).join('')
     + '<button class="chip add" id="chipAddAlbum">＋ ألبوم</button>';
@@ -288,7 +311,7 @@ function openAlbumSwitcher(anchor) {
     m.appendChild(b);
   };
   mk('المفضلة', '★', state.filter === 'fav', () => setFilter('fav'));
-  state.albums.filter((a) => !a.private || state.showPrivate).forEach((a) => mk((a.private ? '★ ' : '') + a.name, a.key || '—', state.filter === 'album:' + a.id, () => setFilter('album:' + a.id)));
+  allAlbums().filter((a) => !a.private || state.showPrivate).forEach((a) => mk((a.private ? '★ ' : '') + a.name, a.key || '—', state.filter === 'album:' + a.id, () => setFilter('album:' + a.id)));
   mk('كل الملفات', '', state.filter === 'all', () => setFilter('all'));
   const add = document.createElement('button');
   add.className = 'item';
@@ -331,16 +354,17 @@ function setFilter(f) {
   render();
 }
 
-function newAlbum() {
-  askText({ title: 'ألبوم جديد', placeholder: 'اسم الألبوم', ok: 'إنشاء' }, (name) => {
+function newAlbum(isPrivate) {
+  askText({ title: isPrivate ? 'ألبوم خاص جديد' : 'ألبوم جديد', placeholder: 'اسم الألبوم', ok: 'إنشاء' }, (name) => {
     if (!name) return;
     const key = freeKey();
-    const alb = { id: 'alb-' + Date.now().toString(36), name, key, items: [] };
-    state.albums.push(alb);
+    const alb = { id: 'alb-' + Date.now().toString(36), name, key, items: [], private: !!isPrivate };
+    if (isPrivate) { state.pAlbums.push(alb); state.showPrivate = true; }
+    else state.albums.push(alb);
     state.filter = 'album:' + alb.id;
     saveAlbums();
     render();
-    toast(`عملت ألبوم «${name}»${key ? ' — حرفه ' + key : ''}`);
+    toast(`عملت ألبوم «${name}»${key ? ' — حرفه ' + key : ''}${isPrivate ? ' (خاص، بيتشال أول ما تقفل)' : ''}`);
   });
 }
 
@@ -357,7 +381,7 @@ function openAlbumMenu(item, anchor) {
     p.textContent = 'مفيش ألبومات لسه — اعمل واحد';
     m.appendChild(p);
   }
-  state.albums.forEach((a) => {
+  allAlbums().forEach((a) => {
     const b = document.createElement('button');
     b.className = 'item';
     const on = a.items.includes(item.id);
@@ -405,11 +429,12 @@ function renderAlbumsList() {
   const el = $('#albList');
   if (!el) return;
   el.innerHTML = '';
-  if (!state.albums.length) {
+  const list = allAlbums();
+  if (!list.length) {
     el.innerHTML = '<p class="hint">مفيش ألبومات. اعمل واحد وحدد له حرف يفتحه.</p>';
     return;
   }
-  state.albums.forEach((a) => {
+  list.forEach((a) => {
     const row = document.createElement('div');
     row.className = 'albrow';
     const name = document.createElement('input');
@@ -432,11 +457,27 @@ function renderAlbumsList() {
     pv.textContent = a.private ? '★ خاص' : '☆ عام';
     pv.title = 'ألبوم خاص يبان بس لما تدوس النجمة *';
     pv.style.color = a.private ? 'var(--gold)' : '';
-    pv.onclick = () => { a.private = !a.private; saveAlbums(); render(); toast(a.private ? 'الألبوم بقى خاص — يظهر بالنجمة *' : 'الألبوم بقى ظاهر'); };
+    pv.onclick = () => {
+      if (!a.private) {
+        state.albums = state.albums.filter((x) => x.id !== a.id);
+        a.private = true;
+        state.pAlbums.push(a);
+        state.showPrivate = true;
+        saveAlbums(); render();
+        toast('الألبوم بقى خاص — في الذاكرة بس، وبيتشال أول ما تقفل البرنامج');
+      } else {
+        state.pAlbums = state.pAlbums.filter((x) => x.id !== a.id);
+        a.private = false;
+        state.albums.push(a);
+        saveAlbums(); render();
+        toast('الألبوم بقى ظاهر ومحفوظ');
+      }
+    };
     const del = document.createElement('button');
     del.textContent = 'حذف';
     del.onclick = () => confirmBox('حذف ألبوم', `تحذف «${a.name}»؟ الملفات نفسها مش هتتأثر.`, 'احذف', () => {
       state.albums = state.albums.filter((x) => x.id !== a.id);
+      state.pAlbums = state.pAlbums.filter((x) => x.id !== a.id);
       if (state.filter === 'album:' + a.id) state.filter = 'all';
       saveAlbums();
       render();
@@ -480,6 +521,7 @@ const positions = {
   async set(id, t, d, done) {
     const rec = { t, d, done: !!done, at: Date.now() };
     state.posCache.set(id, rec);
+    if (privateIds().has(id)) return; // ألبوم خاص: مفيش حفظ
     await kvSet('pos:' + id, rec);
     const card = grid.querySelector(`.card[data-id="${cssq(id)}"] .prog i`);
     if (card) card.style.width = (d ? Math.min(100, (t / d) * 100) : 0) + '%';
@@ -685,7 +727,8 @@ async function probe(item) {
     if (url) URL.revokeObjectURL(url);
   }
   item.duration = out.duration; item.width = out.width; item.height = out.height; item.supported = out.supported;
-  kvSet(cacheKey, out);
+  if (!privateIds().has(item.id)) kvSet(cacheKey, out);
+  else { out.poster && state.posters.set(item.id, out.poster); }
   paintCard(item);
 }
 
@@ -724,11 +767,15 @@ function paintCard(item) {
 /* ---------------------------------- rendering ---------------------------------- */
 function visibleItems() {
   let list = state.items.slice();
+  if (!state.filter.startsWith('album:') || !state.showPrivate) {
+    const pv = privateIds();
+    if (pv.size) list = list.filter((i) => !pv.has(i.id) || (state.showPrivate && pv.has(i.id) && state.filter.startsWith('album:')));
+  }
   if (state.filter === 'fav') list = list.filter((i) => state.favs.has(i.id));
   if (state.filter === 'new') list = list.filter((i) => { const p = state.posCache.get(i.id); return !p || (!p.done && p.t < 5); });
   if (state.filter === 'cont') list = list.filter((i) => { const p = state.posCache.get(i.id); return p && !p.done && p.t > 5; });
   if (state.filter.startsWith('album:')) {
-    const alb = state.albums.find((a) => a.id === state.filter.slice(6));
+    const alb = allAlbums().find((a) => a.id === state.filter.slice(6));
     const ids = new Set(alb ? alb.items : []);
     list = list.filter((i) => ids.has(i.id));
   }
@@ -790,7 +837,7 @@ function cardEl(item, list, i) {
   const pos = state.posCache.get(item.id);
   const pct = pos && pos.d ? Math.min(100, (pos.t / pos.d) * 100) : 0;
   const fav = state.favs.has(item.id);
-  const inAlbums = state.albums.some((a) => a.items.includes(item.id));
+  const inAlbums = allAlbums().some((a) => a.items.includes(item.id));
   const hkRec = state.hotkeys.find((h) => h.kind === 'item' && h.id === item.id);
   const hk = hkRec ? hkRec.key : '';
   el.innerHTML = `
@@ -903,7 +950,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (!player.isOpen && e.key.length === 1 && /[a-z]/i.test(e.key)) {
     const K = e.key.toUpperCase();
-    const alb = state.albums.find((a) => a.key === K);
+    const alb = allAlbums().find((a) => a.key === K);
     if (alb) { e.preventDefault(); setFilter(state.filter === 'album:' + alb.id ? 'all' : 'album:' + alb.id); return; }
     if (K === 'F') { e.preventDefault(); setFilter(state.filter === 'fav' ? 'all' : 'fav'); return; }
   }
@@ -1058,5 +1105,21 @@ async function init() {
   const params = new URLSearchParams(location.search);
   if (params.get('demo') === '1' && !state.items.length) loadDemo();
 }
+
+async function wipePrivate() {
+  const ids = privateIds();
+  if (!ids.size) return;
+  for (const id of ids) {
+    try { await kvDel('pos:' + id); } catch (e) {}
+    try { await kvDel('meta3:' + id); } catch (e) {}
+    state.posters.delete(id);
+    state.posCache.delete(id);
+  }
+  state.pAlbums = [];
+  state.showPrivate = false;
+}
+
+window.addEventListener('pagehide', () => { wipePrivate(); });
+window.addEventListener('beforeunload', () => { wipePrivate(); });
 
 init();
