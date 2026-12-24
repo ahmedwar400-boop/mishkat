@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 9;
+const VERSION = 10;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -61,7 +61,7 @@ async function loadState() {
   const favs = await kvGet('favs');
   if (Array.isArray(favs)) state.favs = new Set(favs);
   const alb = await kvGet('albums');
-  if (Array.isArray(alb)) state.albums = alb.filter((a) => a && a.id && Array.isArray(a.items) && !a.private);
+  if (Array.isArray(alb)) state.albums = alb.filter((a) => a && a.id && Array.isArray(a.items));
   const hk = await kvGet('hotkeys');
   if (Array.isArray(hk)) state.hotkeys = hk.filter((h) => h && h.key && h.kind);
   const keys = await kvKeys();
@@ -233,20 +233,10 @@ function renderHotkeysList() {
     pv.title = 'ألبوم خاص يبان بس لما تدوس النجمة *';
     pv.style.color = a.private ? 'var(--gold)' : '';
     pv.onclick = () => {
-      if (!a.private) {
-        state.albums = state.albums.filter((x) => x.id !== a.id);
-        a.private = true;
-        state.pAlbums.push(a);
-        state.showPrivate = true;
-        saveAlbums(); render();
-        toast('الألبوم بقى خاص — في الذاكرة بس، وبيتشال أول ما تقفل البرنامج');
-      } else {
-        state.pAlbums = state.pAlbums.filter((x) => x.id !== a.id);
-        a.private = false;
-        state.albums.push(a);
-        saveAlbums(); render();
-        toast('الألبوم بقى ظاهر ومحفوظ');
-      }
+      a.private = !a.private;
+      if (a.private) state.showPrivate = true;
+      saveAlbums(); render();
+      toast(a.private ? 'الألبوم بقى خاص — بيتحفظ عادي لكن مايظهرش غير بالنجمة *' : 'الألبوم بقى ظاهر في القايمة');
     };
     const del = document.createElement('button');
     del.textContent = 'حذف';
@@ -270,12 +260,12 @@ function allAlbums() { return state.albums.concat(state.pAlbums); }
 
 function privateIds() {
   const set = new Set();
-  state.pAlbums.forEach((a) => a.items.forEach((id) => set.add(id)));
+  allAlbums().filter((a) => a.private).forEach((a) => a.items.forEach((id) => set.add(id)));
   return set;
 }
 
 function saveAlbums() {
-  kvSet('albums', state.albums.filter((a) => !a.private));
+  kvSet('albums', allAlbums());
   renderChips();
   renderAlbumsList();
 }
@@ -359,8 +349,8 @@ function newAlbum(isPrivate) {
     if (!name) return;
     const key = freeKey();
     const alb = { id: 'alb-' + Date.now().toString(36), name, key, items: [], private: !!isPrivate };
-    if (isPrivate) { state.pAlbums.push(alb); state.showPrivate = true; }
-    else state.albums.push(alb);
+    state.albums.push(alb);
+    if (isPrivate) state.showPrivate = true;
     state.filter = 'album:' + alb.id;
     saveAlbums();
     render();
@@ -458,20 +448,10 @@ function renderAlbumsList() {
     pv.title = 'ألبوم خاص يبان بس لما تدوس النجمة *';
     pv.style.color = a.private ? 'var(--gold)' : '';
     pv.onclick = () => {
-      if (!a.private) {
-        state.albums = state.albums.filter((x) => x.id !== a.id);
-        a.private = true;
-        state.pAlbums.push(a);
-        state.showPrivate = true;
-        saveAlbums(); render();
-        toast('الألبوم بقى خاص — في الذاكرة بس، وبيتشال أول ما تقفل البرنامج');
-      } else {
-        state.pAlbums = state.pAlbums.filter((x) => x.id !== a.id);
-        a.private = false;
-        state.albums.push(a);
-        saveAlbums(); render();
-        toast('الألبوم بقى ظاهر ومحفوظ');
-      }
+      a.private = !a.private;
+      if (a.private) state.showPrivate = true;
+      saveAlbums(); render();
+      toast(a.private ? 'الألبوم بقى خاص — بيتحفظ عادي لكن مايظهرش غير بالنجمة *' : 'الألبوم بقى ظاهر في القايمة');
     };
     const del = document.createElement('button');
     del.textContent = 'حذف';
@@ -521,7 +501,6 @@ const positions = {
   async set(id, t, d, done) {
     const rec = { t, d, done: !!done, at: Date.now() };
     state.posCache.set(id, rec);
-    if (privateIds().has(id)) return; // ألبوم خاص: مفيش حفظ
     await kvSet('pos:' + id, rec);
     const card = grid.querySelector(`.card[data-id="${cssq(id)}"] .prog i`);
     if (card) card.style.width = (d ? Math.min(100, (t / d) * 100) : 0) + '%';
@@ -727,8 +706,7 @@ async function probe(item) {
     if (url) URL.revokeObjectURL(url);
   }
   item.duration = out.duration; item.width = out.width; item.height = out.height; item.supported = out.supported;
-  if (!privateIds().has(item.id)) kvSet(cacheKey, out);
-  else { out.poster && state.posters.set(item.id, out.poster); }
+  kvSet(cacheKey, out);
   paintCard(item);
 }
 
@@ -1108,20 +1086,6 @@ async function init() {
   if (params.get('demo') === '1' && !state.items.length) loadDemo();
 }
 
-async function wipePrivate() {
-  const ids = privateIds();
-  if (!ids.size) return;
-  for (const id of ids) {
-    try { await kvDel('pos:' + id); } catch (e) {}
-    try { await kvDel('meta3:' + id); } catch (e) {}
-    state.posters.delete(id);
-    state.posCache.delete(id);
-  }
-  state.pAlbums = [];
-  state.showPrivate = false;
-}
-
-window.addEventListener('pagehide', () => { wipePrivate(); });
-window.addEventListener('beforeunload', () => { wipePrivate(); });
+window.addEventListener('pagehide', () => { state.showPrivate = false; });
 
 init();

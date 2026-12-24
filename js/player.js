@@ -571,7 +571,7 @@ export class Player {
 
   async detach(kind, screen) {
     if (this._detached) { try { this._detached.win.focus(); } catch (e) {} return; }
-    const cssUrl = new URL('styles.css?v=9', location.href).href;
+    const cssUrl = new URL('styles.css?v=10', location.href).href;
     let win = null;
     try {
       if (kind === 'pip' && 'documentPictureInPicture' in window) {
