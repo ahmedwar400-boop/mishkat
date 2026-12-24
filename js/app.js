@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 23;
+const VERSION = 24;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -655,15 +655,17 @@ async function probe(item) {
   if (cached && cached.stamp === stamp) {
     item.duration = cached.duration; item.width = cached.width; item.height = cached.height;
     item.supported = cached.supported;
+    if (!item.size && cached.size) item.size = cached.size;
     if (cached.poster) state.posters.set(item.id, cached.poster);
     paintCard(item);
     return;
   }
-  const out = { stamp, duration: 0, width: 0, height: 0, supported: true, poster: null };
+  const out = { stamp, duration: 0, width: 0, height: 0, supported: true, poster: null, size: 0 };
   let url = null;
   try {
     const file = await item.getFile();
     if (!item.size) item.size = file.size;
+    out.size = file.size;
     url = URL.createObjectURL(file);
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = url;
