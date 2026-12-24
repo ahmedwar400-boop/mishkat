@@ -1,5 +1,5 @@
-import { ICON } from './icons.js?v=43';
-import { parseSubtitles, SubtitleView } from './subs.js?v=43';
+import { ICON } from './icons.js?v=45';
+import { parseSubtitles, SubtitleView } from './subs.js?v=45';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -136,7 +136,7 @@ export class Player {
     });
     v.addEventListener('progress', () => this._paintBuffer());
     v.addEventListener('play', () => { this._paintPlay(true); this._autoHide(); });
-    v.addEventListener('pause', () => { this._paintPlay(false); this.root.classList.remove('idle'); });
+    v.addEventListener('pause', () => { this._paintPlay(false); this._chromePin = null; this.root.classList.remove('idle'); });
     v.addEventListener('ended', () => this._onEnded());
     v.addEventListener('error', () => this._onError());
     v.addEventListener('dblclick', () => this.toggleFull());
@@ -178,7 +178,7 @@ export class Player {
   _keys(e) {
     const v = this.video;
     const k = keyLetter(e);
-    if (document.body.classList.contains('wall-open') && k !== 'v' && k !== 'Escape') return;
+    if (document.body.classList.contains('wall-open') && k !== 'v' && k !== 'g' && k !== 'Escape') return;
     if (k === ' ' || k === 'k') { e.preventDefault(); this.toggle(); }
     else if (k === 'ArrowRight') { if (!(e.target instanceof HTMLInputElement)) { e.preventDefault(); this.seekBy(e.shiftKey ? 30 : 5); } }
     else if (k === 'ArrowLeft') { if (!(e.target instanceof HTMLInputElement)) { e.preventDefault(); this.seekBy(e.shiftKey ? -30 : -5); } }
@@ -192,7 +192,8 @@ export class Player {
     else if (k === 'r') this.rotate(e.shiftKey ? -90 : 90);
     else if (k === 'h') this.toggleFlip();
     else if (k === '0') this.resetTransform();
-    else if (k === 'v') { this.ctx.onToggleWall && this.ctx.onToggleWall(); }
+    else if (k === 'v') { this.toggleChrome(); }
+    else if (k === 'g') { this.ctx.onToggleWall && this.ctx.onToggleWall(); }
     else if (k === 'Escape') {
       if (this._menuEl) this.closeMenu();
       else if (document.body.classList.contains('wall-open')) this.ctx.onToggleWall && this.ctx.onToggleWall(false);
@@ -207,6 +208,7 @@ export class Player {
     this.item = item; this.list = list; this.index = index;
     this.cues = []; this.subView.setCues([]); this.subName = '';
     this.root.hidden = false;
+    this._chromePin = null;
     this.root.classList.remove('idle');
     document.body.style.overflow = 'hidden';
     $('#pName', this.root).textContent = item.title || item.name;
@@ -543,10 +545,21 @@ export class Player {
   }
 
   _autoHide() {
-    this.root.classList.remove('idle');
     clearTimeout(this._hideTimer);
+    if (this._chromePin === 'hidden') { this.root.classList.add('idle'); return; }   // V خبّى الشريط بإيده
+    this.root.classList.remove('idle');
+    if (this._chromePin === 'shown') return;                                          // V ظبّت الشريط ظاهر
     if (this.video.paused) return;
-    this._hideTimer = setTimeout(() => { if (!this.video.paused) this.root.classList.add('idle'); }, 2600);
+    this._hideTimer = setTimeout(() => { if (!this.video.paused && this._chromePin !== 'shown') this.root.classList.add('idle'); }, 2600);
+  }
+
+  /* V: شريط المشغّل يختفي ويظهر */
+  toggleChrome() {
+    const hidden = this.root.classList.contains('idle');
+    this._chromePin = hidden ? 'shown' : 'hidden';
+    clearTimeout(this._hideTimer);
+    this.root.classList.toggle('idle', !hidden);
+    this.toast(this._chromePin === 'hidden' ? 'الشريط اتخبّى (V يرجّعه)' : 'الشريط ظهر (V يخبّيه)');
   }
 
   toggleFull() {
