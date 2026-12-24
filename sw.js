@@ -1,0 +1,43 @@
+const V = 1;
+const CACHE = 'mishkat-v' + V;
+const SHELL = [
+  './', 'index.html', 'styles.css', 'manifest.webmanifest', 'version.json',
+  'js/app.js', 'js/player.js', 'js/db.js', 'js/subs.js', 'js/icons.js',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
+  'demo/index.json', 'demo/clip-1.mp4', 'demo/clip-2.mp4', 'demo/clip-3.mp4',
+  'demo/clip-4.mp4', 'demo/clip-5.mp4', 'demo/clip-6.mp4',
+  'demo/clip-1.srt', 'demo/clip-2.srt', 'demo/clip-2.jpg', 'demo/clip-5.jpg'
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin) return;
+  // never intercept range requests (video seeking)
+  if (req.headers.has('range')) return;
+  e.respondWith(
+    caches.match(req, { ignoreSearch: true }).then((hit) => {
+      if (hit) return hit;
+      return fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match('index.html'));
+    })
+  );
+});

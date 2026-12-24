@@ -1,0 +1,617 @@
+import { ICON } from './icons.js';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
+import { Player, fmtTime } from './player.js';
+
+const VERSION = 1;
+const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
+const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
+const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const DEFAULT_SETTINGS = {
+  theme: 'night', subSize: 44, subBottom: 9, subBg: 72, subColor: '#ffffff', subOn: true,
+  autoNext: true, maxBoost: 300, boost: 100, resumeMode: 'auto', fast: '1',
+};
+
+const state = {
+  items: [], queue: [], filter: 'all', sort: 'name', query: '',
+  folder: '', demo: false, settings: { ...DEFAULT_SETTINGS }, favs: new Set(),
+  posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0,
+};
+
+const grid = $('#grid');
+const emptyEl = $('#empty');
+const scanBar = $('#scan');
+const scanTxt = $('#scanTxt');
+
+/* ---------------------------------- helpers ---------------------------------- */
+const extOf = (name) => (name.split('.').pop() || '').toLowerCase();
+const baseOf = (name) => name.replace(/\.[^.]+$/, '');
+const dirOf = (rel) => rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
+
+function fmtSize(b) {
+  if (!b) return '—';
+  if (b < 1024 * 1024) return Math.round(b / 1024) + ' ك.ب';
+  if (b < 1024 * 1024 * 1024) return (b / (1024 * 1024)).toFixed(b < 10 * 1024 * 1024 ? 1 : 0) + ' ميجا';
+  return (b / (1024 * 1024 * 1024)).toFixed(2) + ' جيجا';
+}
+
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function titleOf(name) {
+  let t = baseOf(name).replace(/[._]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  // strip common release junk
+  t = t.replace(/\b(1080p|720p|2160p|4k|bluray|brrip|webrip|web-dl|x264|x265|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  return t || baseOf(name);
+}
+
+/* ---------------------------------- storage ---------------------------------- */
+async function loadState() {
+  const s = await kvGet('settings');
+  if (s) Object.assign(state.settings, s);
+  const favs = await kvGet('favs');
+  if (Array.isArray(favs)) state.favs = new Set(favs);
+  const keys = await kvKeys();
+  for (const k of keys) {
+    if (typeof k === 'string' && k.startsWith('pos:')) {
+      const v = await kvGet(k);
+      if (v) state.posCache.set(k.slice(4), v);
+    }
+  }
+}
+let saveT = 0;
+function saveSettings() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => kvSet('settings', state.settings), 150);
+}
+
+/* ---------------------------------- theme ---------------------------------- */
+function applyTheme() {
+  const t = state.settings.theme;
+  const dark = t === 'auto' ? !window.matchMedia('(prefers-color-scheme: light)').matches : t !== 'day';
+  document.documentElement.dataset.theme = dark ? 'night' : 'day';
+  $('#btnTheme').innerHTML = ICON[dark ? 'moon' : 'sun'];
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.content = dark ? '#0b1220' : '#efeae0';
+}
+
+/* ---------------------------------- positions / favourites ---------------------------------- */
+const positions = {
+  async get(id) { return state.posCache.get(id) || null; },
+  async set(id, t, d, done) {
+    const rec = { t, d, done: !!done, at: Date.now() };
+    state.posCache.set(id, rec);
+    await kvSet('pos:' + id, rec);
+    const card = grid.querySelector(`.card[data-id="${cssq(id)}"] .prog i`);
+    if (card) card.style.width = (d ? Math.min(100, (t / d) * 100) : 0) + '%';
+  },
+};
+const favourites = {
+  has: (id) => state.favs.has(id),
+  toggle: (id) => {
+    if (state.favs.has(id)) state.favs.delete(id); else state.favs.add(id);
+    kvSet('favs', [...state.favs]);
+    render();
+  },
+};
+const cssq = (s) => String(s).replace(/["\\]/g, '\\$&');
+
+/* ---------------------------------- scanning ---------------------------------- */
+async function* walk(dir, path = '', depth = 0) {
+  for await (const [name, h] of dir.entries()) {
+    if (name.startsWith('.') || name === 'System Volume Information') continue;
+    const rel = path ? path + '/' + name : name;
+    if (h.kind === 'file') yield { name, rel, handle: h };
+    else if (h.kind === 'directory' && depth < 4) yield* walk(h, rel, depth + 1);
+  }
+}
+
+async function scanFolder(dir) {
+  scanBar.hidden = false;
+  scanTxt.textContent = 'بقرأ الفولدر…';
+  state.covers.forEach((u) => URL.revokeObjectURL(u));
+  state.covers = [];
+  const files = [];
+  try {
+    for await (const f of walk(dir)) {
+      files.push(f);
+      if (files.length % 60 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
+    }
+  } catch (e) {
+    toast('مش قادر أقرأ الفولدر');
+  }
+  const vids = files.filter((f) => VIDEO_EXT.has(extOf(f.name)));
+  const subs = files.filter((f) => SUB_EXT.has(extOf(f.name)));
+  const imgs = files.filter((f) => IMG_EXT.has(extOf(f.name)));
+
+  const items = vids.map((f) => {
+    const d = dirOf(f.rel), b = baseOf(f.name).toLowerCase();
+    const cover = imgs.find((i) => dirOf(i.rel) === d && baseOf(i.name).toLowerCase() === b);
+    const mySubs = subs.filter((s) => {
+      const sb = baseOf(s.name).toLowerCase();
+      return dirOf(s.rel) === d && (sb === b || sb.startsWith(b + '.') || sb.startsWith(b + '-'));
+    }).map((s) => ({
+      label: baseOf(s.name).toLowerCase() === b ? 'عربي' : baseOf(s.name).slice(b.length + 1),
+      getFile: () => s.handle.getFile(),
+      name: s.name,
+    }));
+    const item = {
+      id: f.rel, rel: f.rel, name: f.name, title: titleOf(f.name), ext: extOf(f.name),
+      size: null, mtime: 0, subs: mySubs, coverUrl: null,
+      getFile: () => f.handle.getFile(),
+    };
+    if (cover) item.coverHandle = cover.handle;
+    return item;
+  });
+
+  // resolve sizes + covers
+  for (const it of items) {
+    try {
+      const file = await it.getFile();
+      it.size = file.size; it.mtime = file.lastModified;
+    } catch (e) { /* skip */ }
+    if (it.coverHandle) {
+      try {
+        const cf = await it.coverHandle.getFile();
+        it.coverUrl = URL.createObjectURL(cf);
+        state.covers.push(it.coverUrl);
+      } catch (e) { it.coverUrl = null; }
+    }
+  }
+
+  state.items = items;
+  state.folder = dir.name;
+  state.demo = false;
+  scanBar.hidden = true;
+  render();
+  await kvSet('library', { folder: dir.name, at: Date.now(), items: items.map((i) => ({ id: i.id, name: i.name, rel: i.rel, ext: i.ext, size: i.size, mtime: i.mtime })) });
+  queuePosters();
+  toast(`لقيت ${items.length} فيلم في «${dir.name}»`);
+}
+
+/* ---------------------------------- demo ---------------------------------- */
+async function loadDemo() {
+  scanBar.hidden = false;
+  scanTxt.textContent = 'بحمّل النسخة التجريبية…';
+  try {
+    const res = await fetch('demo/index.json?v=' + VERSION);
+    const data = await res.json();
+    const items = [];
+    for (const c of data.clips) {
+      const url = 'demo/' + c.file;
+      let size = 0;
+      try { const h = await fetch(url, { method: 'HEAD' }); size = Number(h.headers.get('content-length')) || 0; } catch (e) {}
+      const item = {
+        id: 'demo/' + c.file, rel: 'demo/' + c.file, name: c.name, title: baseOf(c.name), ext: 'mp4',
+        size, mtime: 0, demo: true, coverUrl: c.cover ? 'demo/' + c.cover : null,
+        getFile: async () => new File([await (await fetch(url)).blob()], c.name, { type: 'video/mp4' }),
+        subs: c.sub ? [{
+          label: 'عربي', name: c.sub,
+          getFile: async () => new File([await (await fetch('demo/' + c.sub)).text()], c.sub, { type: 'text/plain' }),
+        }] : [],
+      };
+      items.push(item);
+    }
+    state.items = items;
+    state.folder = 'النسخة التجريبية';
+    state.demo = true;
+    scanBar.hidden = true;
+    render();
+    queuePosters();
+    toast('دي نسخة تجريبية فيها ٦ مقاطع قصيرة');
+  } catch (e) {
+    scanBar.hidden = true;
+    toast('مش قادر أحمّل النسخة التجريبية');
+  }
+}
+
+/* ---------------------------------- posters ---------------------------------- */
+const posterQueue = [];
+let posterBusy = 0;
+
+function queuePosters() {
+  posterQueue.length = 0;
+  state.items.forEach((it) => {
+    if (it.coverUrl) return;
+    if (state.posters.has(it.id)) return;
+    posterQueue.push(it);
+  });
+  pumpPosters();
+}
+
+function pumpPosters() {
+  while (posterBusy < 2 && posterQueue.length) {
+    const it = posterQueue.shift();
+    posterBusy++;
+    probe(it).finally(() => { posterBusy--; pumpPosters(); });
+  }
+}
+
+async function probe(item) {
+  const cacheKey = 'meta:' + item.id;
+  const cached = await kvGet(cacheKey);
+  const stamp = (item.size || 0) + ':' + (item.mtime || 0);
+  if (cached && cached.stamp === stamp) {
+    item.duration = cached.duration; item.width = cached.width; item.height = cached.height;
+    item.supported = cached.supported;
+    if (cached.poster) state.posters.set(item.id, cached.poster);
+    paintCard(item);
+    return;
+  }
+  const out = { stamp, duration: 0, width: 0, height: 0, supported: true, poster: null };
+  let url = null;
+  try {
+    const file = await item.getFile();
+    url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = url;
+    await once(v, 'loadedmetadata', 20000);
+    out.duration = v.duration || 0;
+    out.width = v.videoWidth; out.height = v.videoHeight;
+    try {
+      v.currentTime = Math.min(Math.max((out.duration || 10) * 0.22, 1), 45);
+      await once(v, 'seeked', 12000);
+      const c = document.createElement('canvas');
+      const w = 480, h = Math.round(w * ((v.videoHeight / v.videoWidth) || 0.5625));
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.drawImage(v, 0, 0, w, h);
+      out.poster = c.toDataURL('image/jpeg', 0.74);
+      state.posters.set(item.id, out.poster);
+    } catch (e) { /* no frame */ }
+  } catch (e) {
+    out.supported = false;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+  }
+  item.duration = out.duration; item.width = out.width; item.height = out.height; item.supported = out.supported;
+  kvSet(cacheKey, out);
+  paintCard(item);
+}
+
+function once(el, ev, ms) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => { cleanup(); rej(new Error('timeout')); }, ms || 10000);
+    const ok = () => { cleanup(); res(); };
+    const bad = () => { cleanup(); rej(new Error('error')); };
+    const cleanup = () => { clearTimeout(t); el.removeEventListener(ev, ok); el.removeEventListener('error', bad); };
+    el.addEventListener(ev, ok, { once: true });
+    el.addEventListener('error', bad, { once: true });
+  });
+}
+
+function paintCard(item) {
+  const el = grid.querySelector(`.card[data-id="${cssq(item.id)}"]`);
+  if (!el) return;
+  const ph = el.querySelector('.ph');
+  const img = el.querySelector('img');
+  const url = item.coverUrl || state.posters.get(item.id);
+  if (url && !img) {
+    const i = document.createElement('img');
+    i.alt = ''; i.loading = 'lazy'; i.src = url;
+    i.onload = () => ph && ph.remove();
+    el.querySelector('.poster').prepend(i);
+  }
+  const p = el.querySelector('.meta p');
+  if (p) p.innerHTML = infoLine(item);
+  if (item.supported === false) {
+    el.classList.add('unsupported');
+    const b = el.querySelector('.badge');
+    if (b) b.textContent = (item.ext || '').toUpperCase() + ' ✕';
+  }
+}
+
+/* ---------------------------------- rendering ---------------------------------- */
+function visibleItems() {
+  let list = state.items.slice();
+  if (state.filter === 'fav') list = list.filter((i) => state.favs.has(i.id));
+  if (state.filter === 'new') list = list.filter((i) => { const p = state.posCache.get(i.id); return !p || (!p.done && p.t < 5); });
+  if (state.filter === 'cont') list = list.filter((i) => { const p = state.posCache.get(i.id); return p && !p.done && p.t > 5; });
+  if (state.query) {
+    const q = state.query.trim().toLowerCase();
+    list = list.filter((i) => i.title.toLowerCase().includes(q) || i.name.toLowerCase().includes(q));
+  }
+  const by = {
+    name: (a, b) => a.title.localeCompare(b.title, 'ar'),
+    recent: (a, b) => (b.mtime || 0) - (a.mtime || 0),
+    duration: (a, b) => (b.duration || 0) - (a.duration || 0),
+    size: (a, b) => (b.size || 0) - (a.size || 0),
+    watched: (a, b) => {
+      const pa = state.posCache.get(a.id), pb = state.posCache.get(b.id);
+      return (pb && pb.at || 0) - (pa && pa.at || 0);
+    },
+  }[state.sort] || by_name;
+  return list.sort(by);
+}
+function by_name(a, b) { return a.title.localeCompare(b.title, 'ar'); }
+
+function infoLine(item) {
+  const list = state.queue.length ? state.queue : visibleItems();
+  const i = list.findIndex((x) => x.id === item.id);
+  const bits = [item.ext ? item.ext.toUpperCase() : 'MP4'];
+  bits.push(item.duration ? fmtTime(item.duration) : '…');
+  if (item.size) bits.push(fmtSize(item.size));
+  if (i >= 0) bits.push(`${i + 1} من ${list.length}`);
+  return bits.map((b) => `<span>${esc(b)}</span>`).join('<span>·</span>');
+}
+
+function render() {
+  const list = visibleItems();
+  state.queue = list;
+  grid.innerHTML = '';
+  if (!list.length) {
+    emptyEl.hidden = false;
+    const has = state.items.length > 0;
+    emptyEl.querySelector('h2').textContent = has ? 'مفيش حاجة بالفلتر ده' : 'مكتبتك فاضية';
+    grid.style.display = 'none';
+    $('#libInfo').textContent = has ? `${state.items.length} ملف في «${state.folder}»` : '';
+    return;
+  }
+  grid.style.display = '';
+  emptyEl.hidden = true;
+  const frag = document.createDocumentFragment();
+  list.forEach((item, i) => frag.appendChild(cardEl(item, list, i)));
+  grid.appendChild(frag);
+  const cont = list.filter((i) => { const p = state.posCache.get(i.id); return p && !p.done && p.t > 5; }).length;
+  $('#libInfo').textContent = `${list.length} ملف${state.folder ? ' في «' + state.folder + '»' : ''}${cont ? ' · ' + cont + ' مكمّل' : ''}`;
+}
+
+function cardEl(item, list, i) {
+  const el = document.createElement('article');
+  el.className = 'card';
+  el.tabIndex = -1;
+  el.dataset.id = item.id;
+  el.dataset.idx = String(i);
+  const pos = state.posCache.get(item.id);
+  const pct = pos && pos.d ? Math.min(100, (pos.t / pos.d) * 100) : 0;
+  const fav = state.favs.has(item.id);
+  el.innerHTML = `
+    <div class="poster">
+      <div class="ph"></div>
+      <span class="badge">${esc((item.ext || '').toUpperCase())}</span>
+      <button class="fav${fav ? ' on' : ''}" title="مفضلة">${ICON[fav ? 'starOn' : 'star']}</button>
+      <div class="play"><i>${ICON.play}</i></div>
+      <div class="prog"><i style="width:${pct}%"></i></div>
+    </div>
+    <div class="meta"><h3>${esc(item.title)}</h3><p>${infoLine(item)}</p></div>`;
+  el.querySelector('.fav').addEventListener('click', (ev) => { ev.stopPropagation(); favourites.toggle(item.id); });
+  el.addEventListener('click', () => openAt(list, i));
+  el.addEventListener('focus', () => { state.focusIdx = i; });
+  if (item.coverUrl) {
+    const img = document.createElement('img');
+    img.alt = ''; img.src = item.coverUrl;
+    img.onload = () => { const ph = el.querySelector('.ph'); if (ph) ph.remove(); };
+    el.querySelector('.poster').prepend(img);
+  } else if (state.posters.has(item.id)) {
+    const img = document.createElement('img');
+    img.alt = ''; img.src = state.posters.get(item.id);
+    img.onload = () => { const ph = el.querySelector('.ph'); if (ph) ph.remove(); };
+    el.querySelector('.poster').prepend(img);
+  }
+  if (item.supported === false) el.classList.add('unsupported');
+  return el;
+}
+
+/* ---------------------------------- player wiring ---------------------------------- */
+const player = new Player({
+  root: $('#player'),
+  settings: state.settings,
+  saveSettings,
+  positions,
+  favourites,
+  metaLine: (it) => infoLine(it).replace(/<\/?span>/g, ' ').replace(/\s+/g, ' ').trim(),
+  onStep: (n) => { if (state.queue[n]) openAt(state.queue, n); },
+  onToggleWall: (force) => toggleWall(force),
+  onExit: () => { render(); focusCard(state.focusIdx); },
+});
+
+let lastPlayed = null;
+function toggleWall(force) {
+  const on = typeof force === 'boolean' ? force : !document.body.classList.contains('wall-open');
+  if (on && !player.isOpen) {
+    if (lastPlayed && lastPlayed.list[lastPlayed.i]) { openAt(lastPlayed.list, lastPlayed.i); return; }
+    toast('اختار فيلم الأول');
+    return;
+  }
+  document.body.classList.toggle('wall-open', on);
+  if (on) { render(); setTimeout(() => focusCard(state.focusIdx), 30); }
+}
+
+function openAt(list, i) {
+  if (!list[i]) return;
+  state.focusIdx = i;
+  lastPlayed = { list, i };
+  document.body.classList.remove('wall-open');
+  player.open(list[i], list, i);
+}
+
+/* ---------------------------------- grid keyboard ---------------------------------- */
+function cols() {
+  const cards = $$('.card', grid);
+  if (!cards.length) return 1;
+  const top = cards[0].offsetTop;
+  let n = 0;
+  for (const c of cards) { if (c.offsetTop === top) n++; else break; }
+  return Math.max(1, n);
+}
+
+function focusCard(i) {
+  const cards = $$('.card', grid);
+  if (!cards.length) return;
+  i = Math.max(0, Math.min(cards.length - 1, i));
+  state.focusIdx = i;
+  cards[i].focus({ preventScroll: true });
+  cards[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+grid.addEventListener('keydown', (e) => {
+  const cards = $$('.card', grid);
+  if (!cards.length) return;
+  const n = cols();
+  let i = state.focusIdx;
+  const k = e.key;
+  if (k === 'ArrowLeft') { e.preventDefault(); i += 1; }
+  else if (k === 'ArrowRight') { e.preventDefault(); i -= 1; }
+  else if (k === 'ArrowDown') { e.preventDefault(); i += n; }
+  else if (k === 'ArrowUp') { e.preventDefault(); i -= n; }
+  else if (k === 'Home') { e.preventDefault(); i = 0; }
+  else if (k === 'End') { e.preventDefault(); i = cards.length - 1; }
+  else if (k === 'Enter' || k === ' ') { e.preventDefault(); openAt(state.queue, state.focusIdx); return; }
+  else return;
+  focusCard(i);
+});
+
+document.addEventListener('keydown', (e) => {
+  const wallOpen = document.body.classList.contains('wall-open');
+  if (player.isOpen && !wallOpen) return;
+  if (!player.isOpen && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); toggleWall(); return; }
+  if (!player.isOpen && e.key === 'Escape' && wallOpen) { toggleWall(false); return; }
+  if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!document.activeElement || !grid.contains(document.activeElement)) {
+      e.preventDefault(); focusCard(state.focusIdx);
+    }
+  }
+});
+
+/* ---------------------------------- settings drawer ---------------------------------- */
+function bindDrawer() {
+  const s = state.settings;
+  const set = (k, v) => { s[k] = v; saveSettings(); };
+  const sync = () => {
+    $('#setTheme').value = s.theme;
+    $('#setSubSize').value = s.subSize; $('#outSubSize').textContent = s.subSize + 'px';
+    $('#setSubBottom').value = s.subBottom; $('#outSubBottom').textContent = s.subBottom + '%';
+    $('#setSubBg').value = s.subBg; $('#outSubBg').textContent = s.subBg + '%';
+    $('#setSubColor').value = s.subColor;
+    $('#setSubOn').checked = !!s.subOn;
+    $('#setAutoNext').checked = !!s.autoNext;
+    $('#setResume').value = s.resumeMode;
+    $('#setMaxBoost').value = s.maxBoost; $('#outMaxBoost').textContent = s.maxBoost + '%';
+    $('#setFast').value = s.fast;
+    $('#vol').max = String(s.maxBoost);
+    $('#appVer').textContent = String(VERSION);
+  };
+  sync();
+
+  $('#setTheme').onchange = (e) => { set('theme', e.target.value); applyTheme(); };
+  $('#setSubSize').oninput = (e) => { set('subSize', +e.target.value); $('#outSubSize').textContent = e.target.value + 'px'; player.applySubStyle(); };
+  $('#setSubBottom').oninput = (e) => { set('subBottom', +e.target.value); $('#outSubBottom').textContent = e.target.value + '%'; player.applySubStyle(); };
+  $('#setSubBg').oninput = (e) => { set('subBg', +e.target.value); $('#outSubBg').textContent = e.target.value + '%'; player.applySubStyle(); };
+  $('#setSubColor').onchange = (e) => { set('subColor', e.target.value); player.applySubStyle(); };
+  $('#setSubOn').onchange = (e) => set('subOn', e.target.checked);
+  $('#setAutoNext').onchange = (e) => set('autoNext', e.target.checked);
+  $('#setResume').onchange = (e) => set('resumeMode', e.target.value);
+  $('#setMaxBoost').oninput = (e) => { set('maxBoost', +e.target.value); $('#outMaxBoost').textContent = e.target.value + '%'; $('#vol').max = e.target.value; };
+  $('#setFast').onchange = (e) => set('fast', e.target.value);
+
+  $('#btnClearPos').onclick = async () => { await kvDelPrefix('pos:'); state.posCache.clear(); render(); toast('امسحت مواضع التوقف'); };
+  $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
+  $('#btnForget').onclick = async () => { await kvDel('handle:root'); state.items = []; render(); toast('نسيت الفولدر'); };
+
+  $('#btnSettings').onclick = () => { $('#drawer').hidden = false; };
+  $('#dClose').onclick = () => { $('#drawer').hidden = true; };
+}
+
+/* ---------------------------------- folder ---------------------------------- */
+async function pickFolder() {
+  if (!window.showDirectoryPicker) {
+    toast('المتصفح ده مش بيدعم اختيار فولدر. استخدم كروم أو إيدج.');
+    return;
+  }
+  try {
+    const dir = await window.showDirectoryPicker({ id: 'mishkat-lib', mode: 'read' });
+    await kvSet('handle:root', dir);
+    await scanFolder(dir);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    toast('مش قادر أفتح الفولدر');
+  }
+}
+
+async function restoreFolder() {
+  const dir = await kvGet('handle:root');
+  if (!dir) return 'none';
+  try {
+    const p = await dir.queryPermission({ mode: 'read' });
+    if (p === 'granted') { await scanFolder(dir); return 'ok'; }
+    const snap = await kvGet('library');
+    emptyEl.hidden = false;
+    emptyEl.querySelector('h2').textContent = `فولدر «${dir.name}» محفوظ`;
+    emptyEl.querySelector('p').innerHTML = 'اضغط الزرار ده علشان أرجع أقرأ الفولدر اللي اختارته قبل كده.';
+    const row = emptyEl.querySelector('.row');
+    row.innerHTML = '<button class="btn primary" id="btnReopen">افتح فولدر «' + esc(dir.name) + '»</button><button class="btn" id="btnDemo2">جرّب النسخة التجريبية</button>';
+    grid.style.display = 'none';
+    $('#btnReopen').onclick = async () => {
+      const r = await dir.requestPermission({ mode: 'read' });
+      if (r === 'granted') { emptyEl.querySelector('p').innerHTML = 'بنقرأ الفولدر…'; await scanFolder(dir); }
+      else toast('لازم تسمح بالوصول للفولدر');
+    };
+    $('#btnDemo2').onclick = loadDemo;
+    if (snap && snap.items && snap.items.length) $('#libInfo').textContent = `${snap.items.length} ملف في «${dir.name}» (محتاج إذن)`;
+    return 'ask';
+  } catch (e) { return 'none'; }
+}
+
+/* ---------------------------------- init ---------------------------------- */
+async function init() {
+  await loadState();
+  applyTheme();
+  bindDrawer();
+  $$('[data-icon]').forEach((el) => { const n = el.dataset.icon; if (ICON[n]) el.innerHTML = ICON[n]; });
+  $('#btnTheme').innerHTML = ICON[document.documentElement.dataset.theme === 'day' ? 'sun' : 'moon'];
+  $('#sort').value = state.sort;
+
+  $('#btnFolder').onclick = pickFolder;
+  $('#btnPick2').onclick = pickFolder;
+  $('#btnDemo').onclick = loadDemo;
+  $('#q').oninput = (e) => { state.query = e.target.value; render(); };
+  $('#sort').onchange = (e) => { state.sort = e.target.value; render(); };
+  $('#chips').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    $$('.chip', $('#chips')).forEach((c) => c.classList.toggle('on', c === b));
+    state.filter = b.dataset.f;
+    render();
+  });
+  $('#btnTheme').onclick = () => {
+    const cur = document.documentElement.dataset.theme === 'day' ? 'day' : 'night';
+    state.settings.theme = cur === 'day' ? 'night' : 'day';
+    saveSettings(); applyTheme();
+  };
+
+  // drag & drop video files
+  window.addEventListener('dragover', (e) => { e.preventDefault(); });
+  window.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const files = [...(e.dataTransfer ? e.dataTransfer.files : [])].filter((f) => VIDEO_EXT.has(extOf(f.name)));
+    if (!files.length) return;
+    state.items = files.map((f) => ({
+      id: 'drop/' + f.name, rel: f.name, name: f.name, title: titleOf(f.name), ext: extOf(f.name),
+      size: f.size, mtime: f.lastModified, subs: [], coverUrl: null, getFile: async () => f,
+    }));
+    state.folder = 'الملفات اللي سحبتها';
+    state.demo = false;
+    render(); queuePosters();
+    toast(`سحبت ${files.length} ملف`);
+  });
+
+  const restored = await restoreFolder();
+  if (restored === 'none') render();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  const params = new URLSearchParams(location.search);
+  if (params.get('demo') === '1' && !state.items.length) loadDemo();
+}
+
+init();

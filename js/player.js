@@ -1,0 +1,598 @@
+import { ICON } from './icons.js';
+import { parseSubtitles, SubtitleView } from './subs.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function fmtTime(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  sec = Math.floor(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+}
+
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+export class Player {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.root = ctx.root;
+    this.video = $('#video', this.root);
+    this.subsEl = $('#subs', this.root);
+    this.subView = new SubtitleView(this.subsEl);
+    this.item = null;
+    this.list = [];
+    this.index = 0;
+    this.objUrl = null;
+    this.cues = [];
+    this.subOn = true;
+    this.subName = '';
+    this.audio = null;
+    this.gainNode = null;
+    this.srcNode = null;
+    this.muted = false;
+    this._loadToken = 0;
+    this._lastSave = 0;
+    this._hideTimer = 0;
+    this._menuEl = null;
+    this._detached = null;
+    this._toastTimer = 0;
+
+    this._icons();
+    this._bind();
+    this.applySubStyle();
+    this.setVolume(Number(this.ctx.settings.boost) || 100);
+  }
+
+  get settings() { return this.ctx.settings; }
+  get isOpen() { return !this.root.hidden; }
+
+  _icons() {
+    this.root.querySelectorAll('[data-icon]').forEach((el) => {
+      const n = el.dataset.icon;
+      if (ICON[n]) el.innerHTML = ICON[n];
+    });
+  }
+
+  /* ------------------------------ events ------------------------------ */
+  _bind() {
+    const v = this.video;
+
+    $('#pBack', this.root).onclick = () => this.close();
+    $('#pPlay', this.root).onclick = () => this.toggle();
+    $('#pBig', this.root).onclick = () => this.toggle();
+    $('#pPrev', this.root).onclick = () => this.step(-1);
+    $('#pNext', this.root).onclick = () => this.step(1);
+    $('#pMute', this.root).onclick = () => this.toggleMute();
+    $('#pFull', this.root).onclick = () => this.toggleFull();
+    $('#pPip', this.root).onclick = () => this.nativePip();
+    $('#pScreen', this.root).onclick = (e) => this.screenMenu(e.currentTarget);
+    $('#pSubs', this.root).onclick = (e) => this.subsMenu(e.currentTarget);
+    $('#pSpeed', this.root).onclick = (e) => this.speedMenu(e.currentTarget);
+    $('#pFav', this.root).onclick = () => { if (this.item) { this.ctx.favourites.toggle(this.item.id); this._paintFav(); } };
+    $('#pNote', this.root).onclick = () => this.reattach();
+
+    const vol = $('#vol', this.root);
+    vol.max = String(this.settings.maxBoost || 300);
+    vol.oninput = () => { this.setVolume(Number(vol.value)); this.settings.boost = Number(vol.value); this.ctx.saveSettings(); };
+    vol.ondblclick = () => { vol.value = '100'; this.setVolume(100); this.settings.boost = 100; this.ctx.saveSettings(); };
+
+    const seek = $('#seek', this.root);
+    let dragging = false;
+    const ratioOf = (ev) => {
+      const r = seek.getBoundingClientRect();
+      return Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+    };
+    seek.addEventListener('pointerdown', (ev) => {
+      dragging = true; seek.setPointerCapture(ev.pointerId);
+      const d = this.video.duration || 0; if (d) this.video.currentTime = ratioOf(ev) * d;
+    });
+    seek.addEventListener('pointermove', (ev) => {
+      if (!dragging) return;
+      const d = this.video.duration || 0; if (d) this.video.currentTime = ratioOf(ev) * d;
+    });
+    seek.addEventListener('pointerup', (ev) => { dragging = false; try { seek.releasePointerCapture(ev.pointerId); } catch (e) {} });
+
+    v.addEventListener('loadedmetadata', () => {
+      $('#tDur', this.root).textContent = fmtTime(v.duration);
+      this._outTimes();
+    });
+    v.addEventListener('timeupdate', () => {
+      const t = v.currentTime, d = v.duration || 0;
+      this._paintProgress(t, d);
+      if (this.subOn) this.subView.update(t);
+      if (t - this._lastSave > 3) { this._lastSave = t; this._persist(t, d); }
+    });
+    v.addEventListener('progress', () => this._paintBuffer());
+    v.addEventListener('play', () => { this._paintPlay(true); this._autoHide(); });
+    v.addEventListener('pause', () => { this._paintPlay(false); this.root.classList.remove('idle'); });
+    v.addEventListener('ended', () => this._onEnded());
+    v.addEventListener('error', () => this._onError());
+    v.addEventListener('dblclick', () => this.toggleFull());
+
+    this.root.addEventListener('mousemove', () => this._autoHide());
+    this.root.addEventListener('touchstart', () => this._autoHide(), { passive: true });
+
+    document.addEventListener('keydown', (e) => {
+      if (!this.isOpen) return;
+      if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
+      this._keys(e);
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      $('#pFull', this.root).innerHTML = ICON[document.fullscreenElement ? 'exitfull' : 'full'];
+      this._scaleSubs();
+    });
+    window.addEventListener('resize', () => this._scaleSubs());
+
+    this.subFileInput = document.getElementById('subFile');
+    if (this.subFileInput) {
+      this.subFileInput.onchange = async () => {
+        const f = this.subFileInput.files && this.subFileInput.files[0];
+        this.subFileInput.value = '';
+        if (!f) return;
+        await this._setSubsFromFile(f);
+        this.closeMenu();
+        this.toast(`اتحمّلت الترجمة: ${f.name}`);
+      };
+    }
+  }
+
+  _keys(e) {
+    const v = this.video;
+    const k = e.key;
+    if (document.body.classList.contains('wall-open') && k !== 'v' && k !== 'V' && k !== 'Escape') return;
+    if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); this.toggle(); }
+    else if (k === 'ArrowRight') { e.preventDefault(); this.seekBy(e.shiftKey ? 30 : 5); }
+    else if (k === 'ArrowLeft') { e.preventDefault(); this.seekBy(e.shiftKey ? -30 : -5); }
+    else if (k === 'ArrowUp') { e.preventDefault(); this.setVolume(Math.min(this.settings.maxBoost, Number($('#vol', this.root).value) + 10)); }
+    else if (k === 'ArrowDown') { e.preventDefault(); this.setVolume(Math.max(0, Number($('#vol', this.root).value) - 10)); }
+    else if (k === 'm' || k === 'M') this.toggleMute();
+    else if (k === 'f' || k === 'F') this.toggleFull();
+    else if (k === 'n' || k === 'N') this.step(1);
+    else if (k === 'p' || k === 'P') this.step(-1);
+    else if (k === 's' || k === 'S') this.toggleSubs();
+    else if (k === 'v' || k === 'V') { this.ctx.onToggleWall && this.ctx.onToggleWall(); }
+    else if (k === 'Escape') {
+      if (this._menuEl) this.closeMenu();
+      else if (document.body.classList.contains('wall-open')) this.ctx.onToggleWall && this.ctx.onToggleWall(false);
+      else if (document.fullscreenElement) document.exitFullscreen();
+      else this.close();
+    }
+  }
+
+  /* ------------------------------ open / close ------------------------------ */
+  async open(item, list, index) {
+    const token = ++this._loadToken;
+    this.item = item; this.list = list; this.index = index;
+    this.cues = []; this.subView.setCues([]); this.subName = '';
+    this.root.hidden = false;
+    this.root.classList.remove('idle');
+    document.body.style.overflow = 'hidden';
+    $('#pName', this.root).textContent = item.title || item.name;
+    $('#pMeta', this.root).textContent = this.ctx.metaLine(item);
+    this._paintFav();
+    this._paintProgress(0, item.duration || 0);
+    $('#tCur', this.root).textContent = '0:00';
+    $('#tDur', this.root).textContent = fmtTime(item.duration || 0);
+
+    let file;
+    try { file = await item.getFile(); } catch (e) { this.toast('مش قادر أقرأ الملف ده'); return; }
+    if (token !== this._loadToken) return;
+
+    if (this.objUrl) URL.revokeObjectURL(this.objUrl);
+    this.objUrl = URL.createObjectURL(file);
+    this.video.src = this.objUrl;
+    this.video.preload = this.settings.fast === '2' ? 'auto' : 'metadata';
+    this.video.load();
+    this._ensureAudio();
+    this.applyVolume();
+    this._paintPlay(false);
+
+    // subtitles (sidecar) in the background
+    this._loadSidecarSubs(item);
+
+    // resume position
+    const pos = await this.ctx.positions.get(item.id);
+    if (token !== this._loadToken) return;
+    const d = item.duration || this.video.duration || 0;
+    if (pos && pos.t > 5 && (!d || pos.t < d - 8) && this.settings.resumeMode !== 'off') {
+      const apply = () => { try { this.video.currentTime = pos.t; } catch (e) {} };
+      if (this.settings.resumeMode === 'auto') {
+        apply();
+        this.toast(`بيكمّل من ${fmtTime(pos.t)}`, 'من الأول', () => { this.video.currentTime = 0; });
+      } else {
+        this.toast(`كنت واقف عند ${fmtTime(pos.t)}`, 'كمّل', () => { apply(); this.video.play().catch(() => {}); });
+      }
+    }
+    this.play();
+  }
+
+  close() {
+    if (this._detached) this.reattach();
+    const v = this.video;
+    if (this.item) this._persist(v.currentTime, v.duration || 0, true);
+    this._loadToken++;
+    v.pause();
+    v.removeAttribute('src');
+    v.load();
+    if (this.objUrl) { URL.revokeObjectURL(this.objUrl); this.objUrl = null; }
+    this.root.hidden = true;
+    this.closeMenu();
+    document.body.style.overflow = '';
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    this.item = null;
+    this.ctx.onExit && this.ctx.onExit();
+  }
+
+  /* ------------------------------ playback ------------------------------ */
+  play() { this.video.play().catch(() => {}); }
+  toggle() { if (this.video.paused) this.play(); else this.video.pause(); }
+  seekBy(n) { const d = this.video.duration || 0; if (d) this.video.currentTime = Math.min(d - 0.2, Math.max(0, this.video.currentTime + n)); }
+
+  step(dir) {
+    const n = this.index + dir;
+    if (n < 0 || n >= this.list.length) { this.toast(dir > 0 ? 'دي آخر حاجة في القائمة' : 'دي أول حاجة في القائمة'); return; }
+    this.ctx.onStep && this.ctx.onStep(n);
+  }
+
+  async _onEnded() {
+    if (this.item) await this.ctx.positions.set(this.item.id, 0, this.video.duration || 0, true);
+    if (this.settings.autoNext && this.index + 1 < this.list.length) {
+      this.ctx.onStep && this.ctx.onStep(this.index + 1);
+    } else {
+      this._paintPlay(false);
+      this.toast('خلص الفيلم');
+    }
+  }
+
+  _onError() {
+    const ext = (this.item && this.item.ext || '').toUpperCase();
+    this.toast(`المتصفح مش قادر يشغّل ${ext || 'الملف'} ده`, 'رجوع', () => this.close());
+  }
+
+  _persist(t, d, force) {
+    if (!this.item) return;
+    if (!d) return;
+    if (!force && (t < 2 || t > d - 5)) return;
+    this.ctx.positions.set(this.item.id, t, d, false);
+  }
+
+  /* ------------------------------ volume ------------------------------ */
+  _ensureAudio() {
+    if (this.audio) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      this.audio = new AC();
+      this.srcNode = this.audio.createMediaElementSource(this.video);
+      this.gainNode = this.audio.createGain();
+      this.srcNode.connect(this.gainNode);
+      this.gainNode.connect(this.audio.destination);
+    } catch (e) { this.audio = null; this.gainNode = null; }
+  }
+
+  setVolume(pct) {
+    const max = this.settings.maxBoost || 300;
+    pct = Math.max(0, Math.min(max, pct));
+    const vol = $('#vol', this.root);
+    if (vol.value !== String(pct)) vol.value = String(pct);
+    $('#volTxt', this.root).textContent = Math.round(pct) + '%';
+    this.level = pct;
+    this.applyVolume();
+  }
+
+  applyVolume() {
+    const pct = this.level == null ? 100 : this.level;
+    const gain = this.muted ? 0 : pct / 100;
+    if (this.gainNode && this.audio) {
+      if (this.audio.state === 'suspended') this.audio.resume().catch(() => {});
+      this.gainNode.gain.value = Math.min(4, gain);
+      this.video.volume = 1;
+    } else {
+      this.video.volume = Math.min(1, gain);
+    }
+    this.video.muted = this.muted;
+    $('#pMute', this.root).innerHTML = ICON[this.muted ? 'mute' : 'vol'];
+  }
+
+  toggleMute() { this.muted = !this.muted; this.applyVolume(); }
+
+  /* ------------------------------ subtitles ------------------------------ */
+  async _loadSidecarSubs(item) {
+    const tracks = (item.subs || []);
+    if (!tracks.length) { this.cues = []; this.subView.setCues([]); this.subName = ''; return; }
+    try {
+      const f = await tracks[0].getFile();
+      const text = await f.text();
+      this.cues = parseSubtitles(text);
+      this.subName = tracks[0].label || f.name;
+      this.subView.setCues(this.cues);
+      this.subOn = true;
+      this.subsEl.style.display = '';
+    } catch (e) { /* ignore */ }
+  }
+
+  async _setSubsFromFile(file) {
+    const text = await file.text();
+    this.cues = parseSubtitles(text);
+    this.subName = file.name;
+    this.subView.setCues(this.cues);
+    this.subOn = true;
+    if (!this.cues.length) this.toast('ملف الترجمة فاضي أو مش مفهوم');
+  }
+
+  toggleSubs() {
+    this.subOn = !this.subOn;
+    if (!this.subOn) this.subsEl.textContent = '';
+    this.toast(this.subOn ? 'الترجمة شغالة' : 'الترجمة مقفولة');
+  }
+
+  applySubStyle() {
+    const s = this.settings;
+    this.root.style.setProperty('--sub-color', s.subColor || '#fff');
+    this.root.style.setProperty('--sub-bg', (Number(s.subBg) || 0) / 100);
+    this.root.style.setProperty('--sub-bottom', (Number(s.subBottom) || 8) + '%');
+    this._scaleSubs();
+  }
+
+  _scaleSubs() {
+    const h = this.root.clientHeight || window.innerHeight || 800;
+    const base = Number(this.settings.subSize) || 44;
+    const px = Math.round(base * Math.max(0.62, Math.min(1.5, h / 900)));
+    this.root.style.setProperty('--sub-size', px + 'px');
+  }
+
+  /* ------------------------------ ui painting ------------------------------ */
+  _paintPlay(playing) {
+    $('#pPlay', this.root).innerHTML = ICON[playing ? 'pause' : 'play'];
+    $('#pBig', this.root).innerHTML = ICON[playing ? 'pause' : 'play'];
+    $('#pBig', this.root).classList.toggle('hide', playing);
+    if (this._detached) this._outPaint();
+  }
+
+  _paintFav() {
+    const on = this.item && this.ctx.favourites.has(this.item.id);
+    $('#pFav', this.root).innerHTML = ICON[on ? 'starOn' : 'star'];
+    $('#pFav', this.root).style.color = on ? 'var(--gold)' : '';
+  }
+
+  _paintProgress(t, d) {
+    const pct = d ? Math.min(100, (t / d) * 100) : 0;
+    $('#seekFill', this.root).style.width = pct + '%';
+    $('#seekKnob', this.root).style.insetInlineStart = pct + '%';
+    $('#tCur', this.root).textContent = fmtTime(t);
+    if (this._detached) this._outTimes(t);
+  }
+
+  _paintBuffer() {
+    const v = this.video;
+    const d = v.duration || 0;
+    if (!d || !v.buffered.length) return;
+    const end = v.buffered.end(v.buffered.length - 1);
+    $('#seekBuf', this.root).style.width = Math.min(100, (end / d) * 100) + '%';
+  }
+
+  _autoHide() {
+    this.root.classList.remove('idle');
+    clearTimeout(this._hideTimer);
+    if (this.video.paused) return;
+    this._hideTimer = setTimeout(() => { if (!this.video.paused) this.root.classList.add('idle'); }, 2600);
+  }
+
+  toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else this.root.requestFullscreen().catch(() => {});
+  }
+
+  toast(msg, actionLabel, action) {
+    const el = $('#pToast', this.root);
+    el.innerHTML = '';
+    const s = document.createElement('span'); s.textContent = msg; el.appendChild(s);
+    if (actionLabel) {
+      const b = document.createElement('button'); b.textContent = actionLabel;
+      b.onclick = () => { el.hidden = true; action && action(); };
+      el.appendChild(b);
+    }
+    el.hidden = false;
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => { el.hidden = true; }, actionLabel ? 8000 : 3200);
+  }
+
+  /* ------------------------------ menus ------------------------------ */
+  closeMenu() { if (this._menuEl) { this._menuEl.remove(); this._menuEl = null; } }
+
+  _menu(anchor, build) {
+    this.closeMenu();
+    const m = document.createElement('div');
+    m.className = 'pmenu';
+    build(m);
+    this.root.appendChild(m);
+    const r = anchor.getBoundingClientRect();
+    m.style.left = Math.max(12, Math.min(window.innerWidth - m.offsetWidth - 12, r.left)) + 'px';
+    m.style.bottom = Math.max(12, window.innerHeight - r.top + 10) + 'px';
+    this._menuEl = m;
+    setTimeout(() => {
+      const off = (ev) => { if (!m.contains(ev.target)) { this.closeMenu(); document.removeEventListener('pointerdown', off); } };
+      document.addEventListener('pointerdown', off);
+    }, 10);
+    return m;
+  }
+
+  _item(m, label, on, opts = {}) {
+    const b = document.createElement('button');
+    b.className = 'item' + (opts.on ? ' on' : '');
+    b.innerHTML = `${opts.icon || ''}<span>${esc(label)}</span>${opts.hint ? `<b style="margin-inline-start:auto;color:var(--dim);font-weight:500">${esc(opts.hint)}</b>` : ''}`;
+    b.onclick = () => { on(); };
+    m.appendChild(b);
+    return b;
+  }
+
+  _slider(m, label, min, max, step, val, unit, onInput) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const l = document.createElement('label'); l.textContent = label;
+    const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = val;
+    const o = document.createElement('b'); o.textContent = val + unit;
+    i.oninput = () => { o.textContent = i.value + unit; onInput(Number(i.value)); };
+    row.append(l, i, o);
+    m.appendChild(row);
+  }
+
+  speedMenu(anchor) {
+    this._menu(anchor, (m) => {
+      const h = document.createElement('h4'); h.textContent = 'سرعة التشغيل'; m.appendChild(h);
+      SPEEDS.forEach((s) => this._item(m, s === 1 ? 'عادي (1×)' : s + '×', () => {
+        this.video.playbackRate = s;
+        $('#pSpeed', this.root).textContent = s === 1 ? '1×' : s + '×';
+        this.closeMenu();
+      }, { on: Math.abs(this.video.playbackRate - s) < 0.01 }));
+    });
+  }
+
+  subsMenu(anchor) {
+    this._menu(anchor, (m) => {
+      const h = document.createElement('h4'); h.textContent = 'الترجمة'; m.appendChild(h);
+      this._item(m, this.subOn ? 'اقفل الترجمة' : 'شغّل الترجمة', () => { this.toggleSubs(); this.closeMenu(); }, { on: this.subOn });
+      const tracks = (this.item && this.item.subs) || [];
+      tracks.forEach((t, i) => {
+        this._item(m, t.label || t.name, async () => {
+          const f = await t.getFile();
+          await this._setSubsFromFile(f);
+          this.closeMenu();
+        }, { hint: i === 0 ? 'تلقائي' : '' });
+      });
+      this._item(m, 'اختار ملف ترجمة من الجهاز…', () => { this.closeMenu(); this.subFileInput && this.subFileInput.click(); });
+      const hr = document.createElement('hr'); m.appendChild(hr);
+      const h2 = document.createElement('h4'); h2.textContent = 'شكل الترجمة'; m.appendChild(h2);
+      this._slider(m, 'الحجم', 22, 84, 2, this.settings.subSize, 'px', (v) => { this.settings.subSize = v; this.applySubStyle(); this.ctx.saveSettings(); });
+      this._slider(m, 'الارتفاع', 2, 28, 1, this.settings.subBottom, '%', (v) => { this.settings.subBottom = v; this.applySubStyle(); this.ctx.saveSettings(); });
+      this._slider(m, 'سواد الخلفية', 0, 100, 5, this.settings.subBg, '%', (v) => { this.settings.subBg = v; this.applySubStyle(); this.ctx.saveSettings(); });
+    });
+  }
+
+  async screenMenu(anchor) {
+    const m = this._menu(anchor, (mm) => {
+      const h = document.createElement('h4'); h.textContent = 'الشاشة التانية'; mm.appendChild(h);
+      const load = document.createElement('div'); load.className = 'row'; load.textContent = 'بشوف الشاشات…'; mm.appendChild(load);
+      (async () => {
+        let screens = null;
+        if ('getScreenDetails' in window) {
+          try { const d = await window.getScreenDetails(); screens = d.screens; } catch (e) { screens = null; }
+        }
+        load.remove();
+        if (screens && screens.length > 1) {
+          screens.forEach((s, i) => {
+            this._item(mm, `الشاشة ${i + 1} — ${s.width}×${s.height}`, () => { this.detach('screen', s); this.closeMenu(); },
+              { hint: s.isPrimary ? 'الرئيسية' : (s.isInternal ? 'اللابتوب' : 'خارجية') });
+          });
+        } else {
+          this._item(mm, 'افتح نافذة تانية وأنا هسحبها بنفسي', () => { this.detach('pip'); this.closeMenu(); });
+          if (!screens) {
+            const n = document.createElement('div'); n.className = 'row';
+            n.innerHTML = '<label style="line-height:1.6">لو عايز البرنامج ينقل الصورة لوحده، لازم تسمح بمعرفة الشاشات من إعدادات المتصفح.</label>';
+            mm.appendChild(n);
+          }
+        }
+        const hr = document.createElement('hr'); mm.appendChild(hr);
+        this._item(mm, 'نافذة عائمة (PiP)', () => { this.nativePip(); this.closeMenu(); }, { icon: ICON.pip });
+      })();
+    });
+  }
+
+  /* ------------------------------ second window ------------------------------ */
+  async nativePip() {
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await this.video.requestPictureInPicture();
+    } catch (e) { this.toast('النافذة العائمة مش متاحة هنا'); }
+  }
+
+  async detach(kind, screen) {
+    if (this._detached) { try { this._detached.win.focus(); } catch (e) {} return; }
+    const cssUrl = new URL('styles.css?v=1', location.href).href;
+    let win = null;
+    try {
+      if (kind === 'pip' && 'documentPictureInPicture' in window) {
+        win = await documentPictureInPicture.requestWindow({ width: 1000, height: 580 });
+        const doc = win.document;
+        const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = cssUrl;
+        doc.head.appendChild(link);
+        doc.documentElement.lang = 'ar'; doc.documentElement.dir = 'rtl';
+        doc.body.className = 'out';
+        const stage = doc.createElement('div'); stage.id = 'outstage';
+        const bar = doc.createElement('div'); bar.id = 'outbar';
+        doc.body.append(stage, bar);
+      } else {
+        const w = screen ? Math.min(1600, screen.availWidth || 1280) : 1280;
+        const h = screen ? Math.min(900, screen.availHeight || 720) : 720;
+        const left = screen ? Math.round((screen.availLeft || 0) + ((screen.availWidth || w) - w) / 2) : 80;
+        const top = screen ? Math.round((screen.availTop || 0) + ((screen.availHeight || h) - h) / 2) : 80;
+        win = window.open('', 'mishkat-out', `popup=1,width=${w},height=${h},left=${left},top=${top}`);
+        if (!win) { this.toast('المتصفح منع فتح النافذة', 'جرّب النافذة العائمة', () => this.nativePip()); return; }
+        const doc = win.document;
+        doc.open();
+        doc.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc((this.item && this.item.title) || 'المِشكاة')}</title><link rel="stylesheet" href="${cssUrl}"></head><body class="out"><div id="outstage"></div><div id="outbar"></div></body></html>`);
+        doc.close();
+      }
+    } catch (e) { this.toast('مش قادر أفتح نافذة تانية'); return; }
+
+    const doc = win.document;
+    const stage = doc.getElementById('outstage');
+    const bar = doc.getElementById('outbar');
+    this._detached = { win, doc, stage, bar };
+    stage.appendChild(this.video);
+    stage.appendChild(this.subsEl);
+
+    bar.innerHTML = `
+      <button class="btn" data-a="play">${ICON.play}</button>
+      <span class="times" data-t="cur">0:00</span>
+      <input type="range" min="0" max="1000" value="0" data-a="seek">
+      <span class="times" data-t="dur">0:00</span>
+      <button class="btn" data-a="subs">${ICON.subs}</button>
+      <button class="btn" data-a="full">${ICON.full}</button>
+      <button class="btn" data-a="back">رجّع للبرنامج</button>`;
+    const q = (s) => doc.querySelector(s);
+    q('[data-a="play"]').onclick = () => this.toggle();
+    q('[data-a="subs"]').onclick = () => this.toggleSubs();
+    q('[data-a="back"]').onclick = () => this.reattach();
+    q('[data-a="full"]').onclick = () => { try { doc.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} };
+    const seek = q('[data-a="seek"]');
+    seek.oninput = () => { const d = this.video.duration || 0; if (d) this.video.currentTime = (Number(seek.value) / 1000) * d; };
+    doc.addEventListener('mousemove', () => { doc.body.classList.remove('idle'); clearTimeout(this._outIdle); this._outIdle = setTimeout(() => doc.body.classList.add('idle'), 2600); });
+
+    this.root.classList.add('detached');
+    this.video.play().catch(() => {});
+    this._outPaint();
+    try { win.addEventListener('pagehide', () => this.reattach()); } catch (e) {}
+    try { if (screen) { win.moveTo && win.moveTo(Math.round(screen.availLeft || 0), Math.round(screen.availTop || 0)); } } catch (e) {}
+  }
+
+  _outPaint() {
+    if (!this._detached) return;
+    const b = this._detached.bar && this._detached.bar.querySelector('[data-a="play"]');
+    if (b) b.innerHTML = ICON[this.video.paused ? 'play' : 'pause'];
+  }
+
+  _outTimes(t) {
+    if (!this._detached) return;
+    const d = this._detached.doc;
+    const cur = d.querySelector('[data-t="cur"]'), dur = d.querySelector('[data-t="dur"]'), seek = d.querySelector('[data-a="seek"]');
+    const now = t == null ? this.video.currentTime : t;
+    const total = this.video.duration || 0;
+    if (cur) cur.textContent = fmtTime(now);
+    if (dur) dur.textContent = fmtTime(total);
+    if (seek && total) seek.value = String(Math.round((now / total) * 1000));
+  }
+
+  reattach() {
+    if (!this._detached) return;
+    const { win } = this._detached;
+    this._detached = null;
+    this.root.insertBefore(this.video, this.root.firstChild);
+    this.root.insertBefore(this.subsEl, this.video.nextSibling);
+    this.root.classList.remove('detached');
+    try { win.close(); } catch (e) {}
+    this.video.play().catch(() => {});
+  }
+}

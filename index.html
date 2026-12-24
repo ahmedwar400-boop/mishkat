@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>المِشكاة — مشغّل الوسائط</title>
+<meta name="description" content="مشغّل وسائط عربي على ويندوز: بوسترات، ترجمة كبيرة، استكمال الموضع، وتشغيل تلقائي.">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+
+<div id="wall">
+<header class="top">
+  <div class="brand">
+    <img src="icons/icon-192.png" alt="" class="logo">
+    <div class="brand-txt"><b>المِشكاة</b><span>مشغّل الوسائط</span></div>
+  </div>
+  <div class="tools">
+    <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="دوّر على فيلم…" autocomplete="off"></label>
+    <select id="sort" class="btn-sel" title="الترتيب">
+      <option value="name">الاسم</option>
+      <option value="recent">الأحدث</option>
+      <option value="duration">المدة</option>
+      <option value="size">الحجم</option>
+      <option value="watched">اللي شفته</option>
+    </select>
+    <button id="btnFolder" class="btn primary"><span data-icon="folder"></span> اختار فولدر</button>
+    <button id="btnTheme" class="btn icon" title="نهار / ليل"><span data-icon="moon"></span></button>
+    <button id="btnSettings" class="btn icon" title="الإعدادات"><span data-icon="gear"></span></button>
+  </div>
+</header>
+
+<nav class="chips" id="chips">
+  <button class="chip on" data-f="all">الكل</button>
+  <button class="chip" data-f="fav">المفضلة</button>
+  <button class="chip" data-f="new">لسه ما اتفرجتش</button>
+  <button class="chip" data-f="cont">مكمّل</button>
+</nav>
+
+<main id="grid" class="grid" tabindex="0" aria-label="مكتبة الأفلام"></main>
+
+<section id="empty" class="empty" hidden>
+  <div class="box">
+    <h2>مكتبتك فاضية</h2>
+    <p>اختار فولدر الأفلام من جهازك، وهنقرأ الملفات ونعمل بوستر لكل واحد من الفيلم نفسه.<br>الفولدر بيفضل محفوظ، وأول ما تفتح البرنامج تاني بيلاقيه.</p>
+    <div class="row">
+      <button class="btn primary" id="btnPick2"><span data-icon="folder"></span> اختار فولدر</button>
+      <button class="btn" id="btnDemo">جرّب النسخة التجريبية</button>
+    </div>
+    <p class="hint" style="margin-top:18px">MP4 و WEBM شغالين تمام. MKV و AVI المتصفح غالبًا مش بيفتحهم، والبرنامج هيقولك على الملف بنفسه.</p>
+  </div>
+</section>
+
+<footer class="foot"><span id="libInfo"></span></footer>
+<div class="wallhint" id="wallHint">اضغط <b>V</b> أو <b>Esc</b> ترجع للفيلم</div>
+</div>
+
+<div id="scan" class="scanbar" hidden><i class="sp"></i><span id="scanTxt"></span></div>
+
+<!-- ======================= player ======================= -->
+<div id="player" class="player" hidden>
+  <video id="video" playsinline preload="metadata"></video>
+  <div id="subs" class="subs"></div>
+
+  <div class="notebar" id="pNote">شغال على الشاشة التانية</div>
+
+  <div class="pbar top">
+    <button id="pBack" class="btn icon" title="رجوع"><span data-icon="back"></span></button>
+    <div class="ptitle"><b id="pName">—</b><span id="pMeta"></span></div>
+    <button id="pFav" class="btn icon" title="مفضلة"><span data-icon="star"></span></button>
+  </div>
+
+  <button id="pBig" class="bigplay" title="تشغيل"><span data-icon="play"></span></button>
+
+  <div class="pbar bottom">
+    <div class="seek">
+      <span id="tCur" class="times">0:00</span>
+      <div class="seek-track" id="seek">
+        <div class="seek-buf" id="seekBuf"></div>
+        <div class="seek-fill" id="seekFill"></div>
+        <div class="seek-knob" id="seekKnob"></div>
+      </div>
+      <span id="tDur" class="times">0:00</span>
+    </div>
+    <div class="ctrls">
+      <div class="grp">
+        <button id="pPrev" class="btn icon" title="اللي قبله"><span data-icon="prev"></span></button>
+        <button id="pPlay" class="btn icon big" title="تشغيل / إيقاف"><span data-icon="play"></span></button>
+        <button id="pNext" class="btn icon" title="اللي بعده"><span data-icon="next"></span></button>
+        <div class="vol">
+          <button id="pMute" class="btn icon" title="كتم"><span data-icon="vol"></span></button>
+          <input id="vol" type="range" min="0" max="300" step="5" value="100" aria-label="الصوت">
+          <span id="volTxt">100%</span>
+        </div>
+      </div>
+      <div class="grp">
+        <button id="pSpeed" class="btn pill">1×</button>
+        <button id="pSubs" class="btn pill"><span data-icon="subs"></span> ترجمة</button>
+        <button id="pScreen" class="btn pill"><span data-icon="screen"></span> شاشة تانية</button>
+        <button id="pPip" class="btn icon" title="نافذة عائمة"><span data-icon="pip"></span></button>
+        <button id="pFull" class="btn icon" title="ملء الشاشة"><span data-icon="full"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pToast" class="ptoast" hidden></div>
+  <div id="pMenu" class="pmenu" hidden></div>
+</div>
+
+<!-- ======================= settings ======================= -->
+<aside id="drawer" class="drawer" hidden>
+  <h3><span data-icon="gear"></span> الإعدادات <button class="btn icon" id="dClose" style="margin-inline-start:auto"><span data-icon="close"></span></button></h3>
+
+  <div class="sec">
+    <h4>الشكل</h4>
+    <div class="field"><label>الوضع</label>
+      <select id="setTheme"><option value="night">ليل</option><option value="day">نهار</option><option value="auto">تلقائي (حسب ويندوز)</option></select>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h4>الترجمة</h4>
+    <div class="field"><label>حجم الخط</label><input id="setSubSize" type="range" min="22" max="84" step="2"><output id="outSubSize"></output></div>
+    <div class="field"><label>ارتفاعها من تحت</label><input id="setSubBottom" type="range" min="2" max="28" step="1"><output id="outSubBottom"></output></div>
+    <div class="field"><label>سواد الخلفية</label><input id="setSubBg" type="range" min="0" max="100" step="5"><output id="outSubBg"></output></div>
+    <div class="field"><label>لون الخط</label>
+      <select id="setSubColor">
+        <option value="#ffffff">أبيض</option><option value="#ffe680">أصفر</option>
+        <option value="#d9f0ff">لبني</option><option value="#c9ffd4">أخضر فاتح</option>
+      </select>
+    </div>
+    <div class="field"><label class="switch"><input type="checkbox" id="setSubOn"><span>الترجمة شغالة</span></label></div>
+  </div>
+
+  <div class="sec">
+    <h4>التشغيل</h4>
+    <div class="field"><label class="switch"><input type="checkbox" id="setAutoNext"><span>يشغّل اللي بعده لوحده</span></label></div>
+    <div class="field"><label>يكمّل منين</label>
+      <select id="setResume"><option value="auto">يكمّل لوحده من الموضع</option><option value="ask">يسألني</option><option value="off">يبدأ من الأول</option></select>
+    </div>
+    <div class="field"><label>أقصى تكبير للصوت</label><input id="setMaxBoost" type="range" min="100" max="400" step="25"><output id="outMaxBoost"></output></div>
+    <div class="field"><label>سرعة الفتح</label>
+      <select id="setFast"><option value="1">عادي</option><option value="2">أسرع (يقرأ الملف قبل التشغيل)</option></select>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h4>البيانات</h4>
+    <div class="field"><button class="btn" id="btnClearPos">امسح مواضع التوقف</button></div>
+    <div class="field"><button class="btn" id="btnClearPosters">امسح البوسترات المحفوظة</button></div>
+    <div class="field"><button class="btn" id="btnForget">انسَ الفولدر</button></div>
+  </div>
+
+  <div class="sec">
+    <h4>عن البرنامج</h4>
+    <p class="hint">المِشكاة — مشغّل وسائط يشتغل على ويندوز من كروم أو إيدج، وبيشتغل من غير نت.<br>
+    الإصدار <b id="appVer">1</b>.<br>
+    الصيغ: MP4 (H.264) و WEBM شغالين. MKV و AVI و MOV بيعتمد على الكوديك جوه الملف، وغالبًا المتصفح بيرفضهم.<br>
+    كل حاجة محفوظة على جهازك: المواضع والبوسترات في المتصفح، والملفات مكانها في الفولدر.</p>
+  </div>
+</aside>
+
+<div id="modal" class="modal" hidden><div class="sheet" id="modalSheet"></div></div>
+<div id="toast" class="toast"></div>
+<input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
+
+<script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>
