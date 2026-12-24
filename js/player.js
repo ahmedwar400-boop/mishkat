@@ -65,6 +65,8 @@ export class Player {
     $('#pNext', this.root).onclick = () => this.step(1);
     $('#pMute', this.root).onclick = () => this.toggleMute();
     $('#pFull', this.root).onclick = () => this.toggleFull();
+    const ft = $('#pFullTop', this.root);
+    if (ft) ft.onclick = () => this.toggleFull();
     $('#pPip', this.root).onclick = () => this.nativePip();
     $('#pScreen', this.root).onclick = (e) => this.screenMenu(e.currentTarget);
     $('#pSubs', this.root).onclick = (e) => this.subsMenu(e.currentTarget);
@@ -122,7 +124,10 @@ export class Player {
     });
 
     document.addEventListener('fullscreenchange', () => {
-      $('#pFull', this.root).innerHTML = ICON[document.fullscreenElement ? 'exitfull' : 'full'];
+      const ic = ICON[document.fullscreenElement ? 'exitfull' : 'full'];
+      $('#pFull', this.root).innerHTML = ic;
+      const ft = $('#pFullTop', this.root);
+      if (ft) ft.innerHTML = ic;
       this._scaleSubs();
     });
     window.addEventListener('resize', () => this._scaleSubs());
@@ -572,7 +577,7 @@ export class Player {
 
   async detach(kind, screen) {
     if (this._detached) { try { this._detached.win.focus(); } catch (e) {} return; }
-    const cssUrl = new URL('styles.css?v=32', location.href).href;
+    const cssUrl = new URL('styles.css?v=33', location.href).href;
     let win = null;
     try {
       if (kind === 'pip' && 'documentPictureInPicture' in window) {

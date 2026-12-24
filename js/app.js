@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 32;
+const VERSION = 33;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -1011,13 +1011,15 @@ function toggleWall(force) {
   if (on) { render(); setTimeout(() => focusCard(state.focusIdx), 30); }
 }
 
-function openAt(list, i) {
+function openAt(list, i, opts) {
   if (!list[i]) return;
   state.focusIdx = i;
   state.sel = i;
   lastPlayed = { list, i };
   document.body.classList.remove('wall-open');
-  player.open(list[i], list, i);
+  player.open(list[i], list, i).then(() => {
+    if (opts && opts.fullscreen) player.toggleFull();
+  });
 }
 
 /* ---------------------------------- grid keyboard ---------------------------------- */
@@ -1192,6 +1194,10 @@ async function init() {
     if (b && b.dataset.tab) setTab(b.dataset.tab);
   });
   $('#cPrev').onclick = () => { const n = state.queue.length; if (n) { state.sel = ((state.sel - 1) % n + n) % n; render(); } };
+  const cp = $('#cPlay');
+  if (cp) cp.onclick = () => { if (state.queue.length) openAt(state.queue, state.sel); };
+  const cf = $('#cFull');
+  if (cf) cf.onclick = () => { if (state.queue.length) openAt(state.queue, state.sel, { fullscreen: true }); };
   $('#cNext').onclick = () => { const n = state.queue.length; if (n) { state.sel = (state.sel + 1) % n; render(); } };
   $('#btnFolder').onclick = pickFolder;
   $('#btnPick2').onclick = pickFolder;

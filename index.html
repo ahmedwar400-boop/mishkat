@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=32">
+<link rel="stylesheet" href="styles.css?v=33">
 </head>
 <body>
 
@@ -60,6 +60,10 @@
   <h2 id="cTitle"></h2>
   <div id="cFile" class="cfile"></div>
   <div id="cLine" class="cline"></div>
+  <div class="cactions">
+    <button id="cPlay" class="cbtn play"><span data-icon="play"></span> تشغيل</button>
+    <button id="cFull" class="cbtn"><span data-icon="full"></span> ملء الشاشة</button>
+  </div>
 </div>
 <div id="listview" class="listview" hidden></div>
 <main id="grid" class="grid" tabindex="0" aria-label="مكتبة الأفلام"></main>
@@ -93,6 +97,7 @@
     <button id="pBack" class="btn icon" title="رجوع"><span data-icon="back"></span></button>
     <div class="ptitle"><b id="pName">—</b><span id="pMeta"></span></div>
     <button id="pFav" class="btn icon" title="مفضلة"><span data-icon="star"></span></button>
+    <button id="pFullTop" class="btn icon" title="ملء الشاشة"><span data-icon="full"></span></button>
   </div>
 
   <button id="pBig" class="bigplay" title="تشغيل"><span data-icon="play"></span></button>
@@ -217,6 +222,6 @@
 <div id="toast" class="toast"></div>
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
-<script type="module" src="js/app.js?v=32"></script>
+<script type="module" src="js/app.js?v=33"></script>
 </body>
 </html>

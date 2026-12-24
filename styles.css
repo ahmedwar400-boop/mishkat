@@ -475,3 +475,16 @@ html[data-theme="day"] .cslide:not(.cur){box-shadow:0 10px 26px rgba(60,45,20,.1
 @media (max-width:820px){
   .cslide.d1{display:none}
 }
+
+/* ---------- wall actions ---------- */
+.cactions{display:flex;gap:12px;justify-content:center;margin-top:14px}
+.cbtn{
+  display:inline-flex;align-items:center;gap:9px;padding:11px 22px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:14.5px;
+  font-family:inherit;cursor:pointer;transition:.15s
+}
+.cbtn:hover{background:var(--panel2);transform:translateY(-1px)}
+.cbtn.play{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#20180a;border:none;font-weight:800}
+.cbtn svg{width:18px;height:18px}
+/* top bar stays visible while playing so fullscreen is always reachable */
+.player.idle .pbar.top{opacity:1;pointer-events:auto}
