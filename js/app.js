@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 24;
+const VERSION = 25;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -649,7 +649,7 @@ function pumpPosters() {
 }
 
 async function probe(item) {
-  const cacheKey = 'meta3:' + item.id;
+  const cacheKey = 'meta4:' + item.id;
   const cached = await kvGet(cacheKey);
   const stamp = (item.size || 0) + ':' + (item.mtime || 0);
   if (cached && cached.stamp === stamp) {
@@ -663,7 +663,10 @@ async function probe(item) {
   const out = { stamp, duration: 0, width: 0, height: 0, supported: true, poster: null, size: 0 };
   let url = null;
   try {
-    const file = await item.getFile();
+    const file = await Promise.race([
+      item.getFile(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('file timeout')), 30000)),
+    ]);
     if (!item.size) item.size = file.size;
     out.size = file.size;
     url = URL.createObjectURL(file);
@@ -1111,7 +1114,7 @@ function bindDrawer() {
   if (sv) { sv.value = s.view || 'carousel'; sv.onchange = (e) => { set('view', e.target.value); if (state.tab === 'viewers') { state.view = e.target.value; render(); } }; }
 
   $('#btnClearPos').onclick = async () => { await kvDelPrefix('pos:'); state.posCache.clear(); render(); toast('امسحت مواضع التوقف'); };
-  $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta3:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
+  $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta4:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
   $('#btnForget').onclick = async () => { await kvDel('handle:root'); state.items = []; render(); toast('نسيت الفولدر'); };
 
   $('#btnSettings').onclick = () => { $('#drawer').hidden = false; };

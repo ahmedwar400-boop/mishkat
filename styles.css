@@ -458,3 +458,6 @@ html[data-theme="day"] .cslide.cur{box-shadow:0 26px 60px rgba(60,45,20,.3), 0 0
   font-size:14px; cursor:pointer; opacity:0; transition:.15s
 }
 .cslide.cur:hover .cbind{opacity:1}
+
+html[data-theme="day"] .cslide{opacity:.72}
+html[data-theme="day"] .cslide.cur{opacity:1}
