@@ -2,7 +2,7 @@ import { ICON } from './icons.js';
 import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js';
 import { Player, fmtTime } from './player.js';
 
-const VERSION = 15;
+const VERSION = 17;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -13,13 +13,14 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': 
 
 const DEFAULT_SETTINGS = {
   theme: 'night', subSize: 46, subBottom: 9, subBg: 85, subColor: '#ffffff', subOn: true,
-  autoNext: true, maxBoost: 300, boost: 100, resumeMode: 'auto', fast: '1',
+  autoNext: true, maxBoost: 300, boost: 100, resumeMode: 'auto', fast: '1', view: 'carousel',
 };
 
 const state = {
   items: [], queue: [], filter: 'all', sort: 'name', query: '',
   folder: '', demo: false, settings: { ...DEFAULT_SETTINGS }, favs: new Set(),
   posCache: new Map(), covers: [], posters: new Map(), focusIdx: 0, albums: [], pAlbums: [], hotkeys: [], showPrivate: false,
+  tab: 'viewers', view: 'carousel', sel: 0,
 };
 
 const grid = $('#grid');
@@ -340,6 +341,8 @@ function revealPrivate(on) {
 
 function setFilter(f) {
   state.filter = f;
+  if (f.startsWith('album:') || f === 'fav') state.tab = 'doors';
+  if (state.view !== 'carousel' && (f.startsWith('album:') || f === 'fav')) state.view = 'carousel';
   renderChips();
   render();
 }
@@ -795,24 +798,110 @@ function infoLine(item) {
 }
 
 function render() {
+  renderTabs();
   const list = visibleItems();
   state.queue = list;
+  const has = list.length > 0;
+  emptyEl.hidden = has;
   grid.innerHTML = '';
-  if (!list.length) {
-    emptyEl.hidden = false;
-    const has = state.items.length > 0;
-    emptyEl.querySelector('h2').textContent = has ? 'مفيش حاجة بالفلتر ده' : 'مكتبتك فاضية';
-    grid.style.display = 'none';
-    $('#libInfo').textContent = has ? `${state.items.length} ملف في «${state.folder}»` : '';
+  $('#listview').innerHTML = '';
+  $('#cStage').innerHTML = '';
+  $('#carousel').hidden = !has || state.view !== 'carousel';
+  $('#cinfo').hidden = !has || state.view !== 'carousel';
+  grid.style.display = has && state.view === 'grid' ? '' : 'none';
+  $('#listview').hidden = !has || state.view !== 'list';
+  if (!has) {
+    emptyEl.querySelector('h2').textContent = state.items.length ? 'مفيش حاجة بالفلتر ده' : 'مكتبتك فاضية';
+    $('#count').textContent = state.items.length ? `${state.items.length} ملف` : '';
     return;
   }
-  grid.style.display = '';
-  emptyEl.hidden = true;
+  if (state.view === 'grid') renderGrid(list);
+  else if (state.view === 'list') renderList(list);
+  else renderCarousel(list);
+  const cont = list.filter((i) => { const p = state.posCache.get(i.id); return p && !p.done && p.t > 5; }).length;
+  $('#count').textContent = `${list.length} ملف${cont ? ' · ' + cont + ' مكمّل' : ''}`;
+  $('#libInfo').textContent = state.folder ? `«${state.folder}»` : '';
+}
+
+function renderTabs() {
+  $$('#tabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === state.tab));
+  const chips = $('#chips');
+  if (chips) chips.style.display = state.tab === 'doors' ? '' : 'none';
+}
+
+function renderGrid(list) {
   const frag = document.createDocumentFragment();
   list.forEach((item, i) => frag.appendChild(cardEl(item, list, i)));
   grid.appendChild(frag);
-  const cont = list.filter((i) => { const p = state.posCache.get(i.id); return p && !p.done && p.t > 5; }).length;
-  $('#libInfo').textContent = `${list.length} ملف${state.folder ? ' في «' + state.folder + '»' : ''}${cont ? ' · ' + cont + ' مكمّل' : ''}`;
+}
+
+function renderCarousel(list) {
+  if (state.sel > list.length - 1) state.sel = list.length - 1;
+  if (state.sel < 0) state.sel = 0;
+  const stage = $('#cStage');
+  const idxs = [state.sel - 1, state.sel, state.sel + 1].filter((i) => i >= 0 && i < list.length);
+  idxs.forEach((i) => {
+    const it = list[i];
+    const d = document.createElement('div');
+    d.className = 'cslide' + (i === state.sel ? ' cur' : '');
+    d.dataset.i = String(i);
+    const url = it.coverUrl || state.posters.get(it.id);
+    if (url) {
+      const img = document.createElement('img');
+      img.src = url; img.alt = '';
+      d.appendChild(img);
+    }
+    const b = document.createElement('span');
+    b.className = 'cbadge';
+    b.textContent = (it.ext || '').toUpperCase();
+    d.appendChild(b);
+    d.onclick = () => {
+      if (i === state.sel) openAt(list, i);
+      else { state.sel = i; render(); }
+    };
+    stage.appendChild(d);
+  });
+  const it = list[state.sel];
+  $('#cTitle').textContent = it.title;
+  $('#cFile').textContent = it.name;
+  $('#cLine').innerHTML = carLine(it, list);
+  $('#cPrev').disabled = state.sel <= 0;
+  $('#cNext').disabled = state.sel >= list.length - 1;
+}
+
+function carLine(it, list) {
+  const pos = list.findIndex((x) => x.id === it.id) + 1;
+  return [
+    `<b>${pos} / ${list.length}</b>`,
+    it.size ? fmtSize(it.size) : '—',
+    it.duration ? fmtTime(it.duration) : '—',
+    (it.ext || '').toUpperCase(),
+  ].join(' · ');
+}
+
+function renderList(list) {
+  const lv = $('#listview');
+  list.forEach((it, i) => {
+    const r = document.createElement('div');
+    r.className = 'lrow';
+    const url = it.coverUrl || state.posters.get(it.id);
+    const hk = state.hotkeys.find((h) => h.kind === 'item' && h.id === it.id);
+    const img = url ? `<img class="lp" src="${url}" alt="">` : '<span class="lp"></span>';
+    r.innerHTML = `${img}<span class="ln">${esc(it.title)}</span><span class="lm">${esc((it.ext || '').toUpperCase())}</span><span class="lm">${it.duration ? fmtTime(it.duration) : '—'}</span><span class="lm">${it.size ? fmtSize(it.size) : '—'}</span><span class="lk">${hk ? esc(hk.key) : ''}</span>`;
+    r.onclick = () => openAt(list, i);
+    lv.appendChild(r);
+  });
+}
+
+function setTab(t) {
+  state.tab = t;
+  if (t === 'viewers') { state.filter = 'all'; state.view = state.settings.view || 'carousel'; }
+  else if (t === 'doors') { state.view = 'carousel'; if (!state.filter.startsWith('album:') && state.filter !== 'fav') state.filter = 'all'; }
+  else if (t === 'fav') { state.filter = 'fav'; state.view = 'carousel'; }
+  else if (t === 'covers') { state.view = 'grid'; state.filter = 'all'; }
+  else if (t === 'files') { state.view = 'list'; state.filter = 'all'; }
+  else if (t === 'queue') { state.view = 'list'; }
+  render();
 }
 
 function cardEl(item, list, i) {
@@ -885,6 +974,7 @@ function toggleWall(force) {
 function openAt(list, i) {
   if (!list[i]) return;
   state.focusIdx = i;
+  state.sel = i;
   lastPlayed = { list, i };
   document.body.classList.remove('wall-open');
   player.open(list[i], list, i);
@@ -932,6 +1022,13 @@ document.addEventListener('keydown', (e) => {
   if (player.isOpen && !wallOpen) return;
   if (!player.isOpen && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); toggleWall(); return; }
   if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); revealPrivate(true); return; }
+  if (!player.isOpen && state.view === 'carousel' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter')) {
+    e.preventDefault();
+    if (e.key === 'Enter') { openAt(state.queue, state.sel); return; }
+    state.sel = e.key === 'ArrowLeft' ? Math.min(state.queue.length - 1, state.sel + 1) : Math.max(0, state.sel - 1);
+    render();
+    return;
+  }
   if (!player.isOpen && e.key.length === 1 && /[a-z0-9]/i.test(e.key)) {
     if (playHotkey(e.key.toUpperCase())) { e.preventDefault(); return; }
   }
@@ -948,7 +1045,7 @@ document.addEventListener('keydown', (e) => {
     if (wallOpen) { toggleWall(false); return; }
   }
   if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+  if (state.view === 'grid' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     if (!document.activeElement || !grid.contains(document.activeElement)) {
       e.preventDefault(); focusCard(state.focusIdx);
     }
@@ -985,6 +1082,8 @@ function bindDrawer() {
   $('#setResume').onchange = (e) => set('resumeMode', e.target.value);
   $('#setMaxBoost').oninput = (e) => { set('maxBoost', +e.target.value); $('#outMaxBoost').textContent = e.target.value + '%'; $('#vol').max = e.target.value; };
   $('#setFast').onchange = (e) => set('fast', e.target.value);
+  const sv = $('#setView');
+  if (sv) { sv.value = s.view || 'carousel'; sv.onchange = (e) => { set('view', e.target.value); if (state.tab === 'viewers') { state.view = e.target.value; render(); } }; }
 
   $('#btnClearPos').onclick = async () => { await kvDelPrefix('pos:'); state.posCache.clear(); render(); toast('امسحت مواضع التوقف'); };
   $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta3:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
@@ -1043,6 +1142,12 @@ async function init() {
   $('#btnTheme').innerHTML = ICON[document.documentElement.dataset.theme === 'day' ? 'sun' : 'moon'];
   $('#sort').value = state.sort;
 
+  $('#tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('.tab');
+    if (b && b.dataset.tab) setTab(b.dataset.tab);
+  });
+  $('#cPrev').onclick = () => { state.sel = Math.max(0, state.sel - 1); render(); };
+  $('#cNext').onclick = () => { state.sel = Math.min(state.queue.length - 1, state.sel + 1); render(); };
   $('#btnFolder').onclick = pickFolder;
   $('#btnPick2').onclick = pickFolder;
   $('#btnDemo').onclick = loadDemo;

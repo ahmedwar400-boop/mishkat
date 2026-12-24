@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
 
@@ -19,8 +19,16 @@
     <img src="icons/icon-192.png" alt="" class="logo">
     <div class="brand-txt"><b>المِشكاة</b><span>مشغّل الوسائط</span></div>
   </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab on" data-tab="viewers">المستعرضون</button>
+    <button class="tab" data-tab="doors">الأبواب</button>
+    <button class="tab" data-tab="fav">المفضلة</button>
+    <button class="tab" data-tab="covers">الأغلفة</button>
+    <button class="tab" data-tab="files">الملفات</button>
+    <button class="tab" data-tab="queue">قائمة</button>
+  </nav>
   <div class="tools">
-    <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="دوّر على فيلم…" autocomplete="off"></label>
+    <span class="sortlbl">فرز:</span>
     <select id="sort" class="btn-sel" title="الترتيب">
       <option value="name">الاسم</option>
       <option value="recent">الأحدث</option>
@@ -28,7 +36,9 @@
       <option value="size">الحجم</option>
       <option value="watched">اللي شفته</option>
     </select>
-    <button id="btnFolder" class="btn primary"><span data-icon="folder"></span> اختار فولدر</button>
+    <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="دوّر على فيلم…" autocomplete="off"></label>
+    <span class="count" id="count"></span>
+    <button id="btnFolder" class="btn primary"><span data-icon="folder"></span> فولدر</button>
     <button id="btnTheme" class="btn icon" title="نهار / ليل"><span data-icon="moon"></span></button>
     <button id="btnSettings" class="btn icon" title="الإعدادات"><span data-icon="gear"></span></button>
   </div>
@@ -41,6 +51,17 @@
   <button class="chip" data-f="cont">مكمّل</button>
 </nav>
 
+<section id="carousel" class="carousel" hidden>
+  <button class="carrow" id="cPrev" title="السابق"><span data-icon="back"></span></button>
+  <div class="cstage" id="cStage"></div>
+  <button class="carrow next" id="cNext" title="التالي"><span data-icon="back"></span></button>
+</section>
+<div id="cinfo" class="cinfo" hidden>
+  <h2 id="cTitle"></h2>
+  <div id="cFile" class="cfile"></div>
+  <div id="cLine" class="cline"></div>
+</div>
+<div id="listview" class="listview" hidden></div>
 <main id="grid" class="grid" tabindex="0" aria-label="مكتبة الأفلام"></main>
 
 <section id="empty" class="empty" hidden>
@@ -124,6 +145,13 @@
   </div>
 
   <div class="sec">
+    <h4>طريقة العرض</h4>
+    <div class="field"><label>شكل المكتبة</label>
+      <select id="setView"><option value="carousel">كاروسيل (زي الصورة)</option><option value="grid">شبكة بوسترات</option></select>
+    </div>
+  </div>
+
+  <div class="sec">
     <h4>الترجمة</h4>
     <div class="field"><label>حجم الخط</label><input id="setSubSize" type="range" min="22" max="84" step="2"><output id="outSubSize"></output></div>
     <div class="field"><label>ارتفاعها من تحت</label><input id="setSubBottom" type="range" min="2" max="28" step="1"><output id="outSubBottom"></output></div>
@@ -185,6 +213,6 @@
 <div id="toast" class="toast"></div>
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
-<script type="module" src="js/app.js?v=15"></script>
+<script type="module" src="js/app.js?v=17"></script>
 </body>
 </html>

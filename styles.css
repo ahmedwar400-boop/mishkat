@@ -387,3 +387,62 @@ html[data-theme="day"] .chip .key{background:rgba(0,0,0,.08); border-color:rgba(
   border-radius:6px; background:rgba(226,188,102,.92); color:#20180a;
   font-size:12px; font-weight:800; box-shadow:0 3px 10px rgba(0,0,0,.4)
 }
+
+/* ---------- tabs bar ---------- */
+.tabs{display:flex;gap:4px;align-items:center;margin-inline-start:18px;flex-wrap:wrap}
+.tab{
+  padding:8px 13px;border-radius:10px;border:1px solid transparent;background:transparent;
+  color:var(--dim);font-size:13.5px;cursor:pointer;transition:.15s;white-space:nowrap
+}
+.tab:hover{color:var(--txt)}
+.tab.on{background:var(--panel2);color:var(--txt);border-color:var(--line);font-weight:700}
+.sortlbl{font-size:12.5px;color:var(--dim)}
+.count{font-size:12.5px;color:var(--dim);white-space:nowrap}
+
+/* ---------- carousel ---------- */
+.carousel{
+  display:flex;align-items:center;justify-content:center;gap:1.4vw;
+  height:min(60vh, 560px); padding:14px 10px 4px; overflow:hidden;
+}
+.cstage{display:flex;align-items:center;justify-content:center;gap:1.4vw;height:100%;flex:1;min-width:0}
+.cslide{
+  height:74%; aspect-ratio:2/3; border-radius:18px; overflow:hidden; position:relative;
+  opacity:.5; transform:scale(.97); transition:height .28s ease, opacity .28s ease, transform .28s ease, box-shadow .28s;
+  cursor:pointer; box-shadow:0 12px 30px rgba(0,0,0,.45); background:var(--panel2); flex:0 0 auto;
+}
+html[data-theme="day"] .cslide{box-shadow:0 12px 30px rgba(50,40,20,.22)}
+.cslide img{width:100%;height:100%;object-fit:cover;display:block}
+.cslide.cur{height:100%; opacity:1; transform:none; box-shadow:0 30px 70px rgba(0,0,0,.65), 0 0 0 2px rgba(226,188,102,.55)}
+html[data-theme="day"] .cslide.cur{box-shadow:0 26px 60px rgba(60,45,20,.3), 0 0 0 2px rgba(201,162,77,.7)}
+.cslide .cbadge{
+  position:absolute;top:9px;inset-inline-start:9px;font-size:10.5px;font-weight:800;letter-spacing:.6px;
+  padding:3px 7px;border-radius:6px;background:rgba(8,12,20,.72);color:#e7eefb
+}
+.carrow{
+  width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--panel);
+  color:var(--txt);display:grid;place-items:center;cursor:pointer;flex:0 0 auto;transition:.15s
+}
+.carrow:hover{background:var(--panel2);transform:scale(1.05)}
+.carrow[disabled]{opacity:.35;cursor:default;transform:none}
+.carrow svg{width:20px;height:20px}
+.carrow.next svg{transform:rotate(180deg)}
+.cinfo{text-align:center;padding:2px 22px 26px}
+.cinfo h2{margin:6px 0 2px;font-size:23px;font-weight:800;letter-spacing:.2px}
+.cfile{font-size:12.5px;color:var(--dim);margin-bottom:10px;direction:ltr;unicode-bidi:plaintext}
+.cline{
+  display:inline-block;font-size:14px;color:var(--txt);background:var(--panel);
+  border:1px solid var(--line);border-radius:999px;padding:7px 18px;letter-spacing:.2px
+}
+.cline b{color:var(--gold);font-weight:800}
+
+/* ---------- list view ---------- */
+.listview{padding:8px 22px 40px;display:flex;flex-direction:column;gap:6px}
+.lrow{
+  display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;
+  border:1px solid transparent;cursor:pointer;font-size:13.5px
+}
+.lrow:hover{background:var(--panel);border-color:var(--line)}
+.lrow .ln{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow .lm{color:var(--dim);font-size:12px;white-space:nowrap}
+.lrow .lp{width:44px;height:30px;border-radius:6px;object-fit:cover;background:var(--panel2);flex:0 0 auto}
+.lrow .lk{color:var(--gold);font-weight:800;font-size:12px;min-width:18px;text-align:center}
