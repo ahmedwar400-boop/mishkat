@@ -1,5 +1,6 @@
-import { ICON } from './icons.js?v=49';
-import { parseSubtitles, SubtitleView } from './subs.js?v=49';
+import { ICON } from './icons.js?v=50';
+import { parseSubtitles, SubtitleView } from './subs.js?v=50';
+import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=50';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -97,6 +98,8 @@ export class Player {
     const fb = $('#pFlip', this.root); if (fb) fb.onclick = () => this.toggleFlip();
     $('#pScreen', this.root).onclick = (e) => this.screenMenu(e.currentTarget);
     $('#pSubs', this.root).onclick = (e) => this.subsMenu(e.currentTarget);
+    const aiCancel = $('#aiCancel', this.root);
+    if (aiCancel) aiCancel.onclick = () => { if (this._aiAbort) this._aiAbort.abort(); };
     $('#pSpeed', this.root).onclick = (e) => this.speedMenu(e.currentTarget);
     $('#pFav', this.root).onclick = () => { if (this.item) { this.ctx.favourites.toggle(this.item.id); this._paintFav(); } };
     $('#pNote', this.root).onclick = () => this.reattach();
@@ -234,6 +237,8 @@ export class Player {
 
     // subtitles (sidecar) in the background
     this._loadSidecarSubs(item);
+    // لو مفيش ملف ترجمة، نشوف لو فيه ترجمة AI محفوظة للفيلم ده
+    if (!(item.subs && item.subs.length)) this._loadAiSubs(item, token);
 
     // rotation / mirror remembered per file
     this.rot = 0; this.flip = false;
@@ -368,6 +373,89 @@ export class Player {
       this.subOn = true;
       this.subsEl.style.display = '';
     } catch (e) { /* ignore */ }
+  }
+
+  async _loadAiSubs(item, token) {
+    try {
+      const rec = await getCache(item);
+      if (!rec || (token && token !== this._loadToken) || !this.item || this.item.id !== item.id) return;
+      this.cues = rec.cues;
+      this.subView.setCues(rec.cues);
+      this.subName = 'ترجمة الـAI';
+      this.subOn = true;
+      this._aiCached = true;
+      this.subsEl.style.display = '';
+    } catch (e) { /* ignore */ }
+  }
+
+  _aiShow(txt) {
+    const bar = $('#aiBar', this.root);
+    if (!bar) return;
+    bar.hidden = false;
+    bar.classList.remove('done');
+    $('#aiTxt', bar).textContent = txt;
+  }
+  _aiDone(txt) {
+    const bar = $('#aiBar', this.root);
+    if (!bar) return;
+    $('#aiTxt', bar).textContent = txt;
+    bar.classList.add('done');
+    clearTimeout(this._aiTimer);
+    this._aiTimer = setTimeout(() => { bar.hidden = true; }, 4000);
+  }
+  _aiHide() {
+    const bar = $('#aiBar', this.root);
+    if (bar) bar.hidden = true;
+  }
+
+  async startAi() {
+    if (!this.item) return;
+    this.closeMenu();
+    const key = await getKey();
+    if (!key) {
+      this.toast('حط مفتاح Gemini الأول من الإعدادات', 'الإعدادات', () => { this.close(); $('#drawer').hidden = false; });
+      return;
+    }
+    if (this._aiAbort) return;
+    const item = this.item;
+    this._aiAbort = new AbortController();
+    this._aiShow('بجهّز الصوت…');
+    const t0 = performance.now();
+    try {
+      const rec = await translateItem(item, {
+        signal: this._aiAbort.signal,
+        onProgress: (o) => {
+          if (!this.item || this.item.id !== item.id) return;
+          const secs = Math.round(performance.now() - t0) / 1000;
+          if (o.phase === 'extract') this._aiShow(`بفك صوت الفيلم… ${o.done || 0}%`);
+          else if (o.phase === 'send') this._aiShow(`بترجم بالـAI… جزء ${o.done} من ${o.total} — ${Math.round(secs)} ثانية`);
+          else if (o.phase === 'done') this._aiShow(`خلصت ${o.done} سطر`);
+        },
+      });
+      if (!this.item || this.item.id !== item.id) return;
+      this.cues = rec.cues;
+      this.subView.setCues(rec.cues);
+      this.subName = 'ترجمة الـAI';
+      this.subOn = true;
+      this.subsEl.style.display = '';
+      const mins = Math.round((rec.seconds || 0) / 60);
+      this._aiDone(`الترجمة جاهزة (${rec.cues.length} سطر لـ${mins} دقيقة)`);
+    } catch (e) {
+      if (e && e.name === 'AbortError') { this._aiHide(); this.toast('اتلغت الترجمة'); return; }
+      const msg = String((e && e.message) || '');
+      let why = 'الترجمة وقفت';
+      if (e && e.code === 'no-key') why = 'حط مفتاح Gemini من الإعدادات';
+      else if (/:429/.test(msg)) why = 'الحد المجاني خلص مؤقتًا — جرّب بعد شوية';
+      else if (/:40[013]/.test(msg)) why = 'المفتاح مش مقبول — راجع المفتاح في الإعدادات';
+      else if (/no-audio/.test(msg)) why = 'الملف ده مفيهوش صوت';
+      else if (/no-webcodecs|no-mp4box/.test(msg)) why = 'المتصفح ده مش قادر يفك صوت الملف ده';
+      else if (/decode:|mp4:/.test(msg)) why = 'مش قادر أقرأ صوت الملف ده (جرّب MP4)';
+      this._aiHide();
+      this.toast(why);
+      console.warn('[ai]', e);
+    } finally {
+      this._aiAbort = null;
+    }
   }
 
   async _setSubsFromFile(file) {
@@ -636,6 +724,12 @@ export class Player {
     this._menu(anchor, (m) => {
       const h = document.createElement('h4'); h.textContent = 'خيارات'; m.appendChild(h);
       this._item(m, 'الترجمة', () => { const b = $('#pSubs', this.root); this.subsMenu(b); }, { icon: ICON.subs, on: this.subOn });
+      if (this.item && !((this.item.subs || []).length)) {
+        this._item(m, this._aiCached ? 'ترجمة الـAI (محفوظة)' : 'ترجمة تلقائية بالـAI', () => {
+          if (this._aiCached) { this.closeMenu(); this._loadAiSubs(this.item); this.toast('شغّلت ترجمة الـAI المحفوظة'); }
+          else this.startAi();
+        }, { icon: ICON.subs, hint: 'Gemini' });
+      }
       this._item(m, 'سرعة التشغيل', () => { const b = $('#pSpeed', this.root); this.speedMenu(b); }, { icon: ICON.play, hint: (this.video.playbackRate || 1) + '×' });
       this._item(m, 'شاشة تانية / تلفزيون', () => { const b = $('#pScreen', this.root); this.screenMenu(b); }, { icon: ICON.screen });
       this._item(m, 'نافذة عائمة (PiP)', () => { this.nativePip(); this.closeMenu(); }, { icon: ICON.pip });
@@ -661,6 +755,16 @@ export class Player {
         }, { hint: i === 0 ? 'تلقائي' : '' });
       });
       this._item(m, 'اختار ملف ترجمة من الجهاز…', () => { this.closeMenu(); this.subFileInput && this.subFileInput.click(); });
+      const hrAi = document.createElement('hr'); m.appendChild(hrAi);
+      this._item(m, 'ترجمة تلقائية بالـAI', () => { this.startAi(); },
+        { icon: ICON.subs, hint: 'Gemini' });
+      const hasAi = !!(this.item && this._aiCached);
+      if (hasAi) this._item(m, 'امسح ترجمة الـAI المحفوظة', async () => {
+        this.closeMenu();
+        await clearCache(this.item);
+        this._aiCached = false;
+        this.toast('امسحت ترجمة الـAI');
+      });
       const hr = document.createElement('hr'); m.appendChild(hr);
       const h2 = document.createElement('h4'); h2.textContent = 'شكل الترجمة'; m.appendChild(h2);
       this._slider(m, 'الحجم', 22, 84, 2, this.settings.subSize, 'px', (v) => { this.settings.subSize = v; this.applySubStyle(); this.ctx.saveSettings(); });

@@ -1,8 +1,8 @@
-const V = 49;
+const V = 50;
 const CACHE = 'mishkat-v' + V;
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'version.json',
-  'styles.css?v=' + V, 'js/app.js?v=' + V, 'js/player.js?v=' + V, 'js/db.js?v=' + V, 'js/subs.js?v=' + V, 'js/icons.js?v=' + V,
+  'styles.css?v=' + V, 'js/app.js?v=' + V, 'js/player.js?v=' + V, 'js/db.js?v=' + V, 'js/subs.js?v=' + V, 'js/icons.js?v=' + V, 'js/ai.js?v=' + V, 'js/vendor/mp4box.all.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'demo/index.json?v=' + V
 ];
@@ -41,7 +41,7 @@ self.addEventListener('fetch', (e) => {
   if (isCode) {
     // always try the network first for code, so a new version is never stuck behind the cache
     e.respondWith(
-      fetch(req).then((res) => {
+      fetch(req, { cache: 'no-store' }).then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
@@ -54,7 +54,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;
-      return fetch(req).then((res) => {
+      return fetch(req, { cache: 'no-store' }).then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});

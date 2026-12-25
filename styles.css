@@ -558,3 +558,20 @@ body.nocovers .cslide{background:linear-gradient(160deg,var(--panel2),var(--pane
 body.nocovers .cslide .ctitle{display:block}
 body.nocovers .cslide.cur .ctitle{font-size:16px}
 body.nocovers .card{background:linear-gradient(160deg,var(--panel2),var(--panel))}
+
+/* ---------- AI subtitle progress ---------- */
+.aibar{
+  position:absolute; left:50%; transform:translateX(-50%); bottom:96px; z-index:40;
+  display:flex; align-items:center; gap:10px; max-width:min(560px, calc(100% - 32px));
+  background:rgba(10,14,22,.92); border:1px solid rgba(255,255,255,.12); border-radius:14px;
+  padding:10px 14px; color:#fff; font-size:13.5px; box-shadow:0 14px 40px rgba(0,0,0,.45)
+}
+.aibar[hidden]{display:none}
+.aibar .sp{
+  width:14px; height:14px; border-radius:50%; flex:none;
+  border:2px solid rgba(255,255,255,.25); border-top-color:var(--gold, #d9b45b);
+  animation:aispin .9s linear infinite
+}
+@keyframes aispin{to{transform:rotate(360deg)}}
+.aibar .btn.mini{padding:5px 10px; font-size:12.5px}
+.aibar.done .sp{display:none}

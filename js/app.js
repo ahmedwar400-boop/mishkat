@@ -1,8 +1,9 @@
-import { ICON } from './icons.js?v=43';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=43';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=43';
+import { ICON } from './icons.js?v=50';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=50';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=50';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=50';
 
-const VERSION = 49;
+const VERSION = 50;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -1244,6 +1245,34 @@ function bindDrawer() {
     if (cv) { cv.checked = !!s.showCovers; cv.onchange = () => { state.settings.showCovers = cv.checked; saveSettings(); applyCovers(); }; }
     const bg = $('#btnCoversGrid');
     if (bg) bg.onclick = () => { $('#drawer').hidden = true; setTab('viewers'); state.view = 'grid'; render(); }; sv.onchange = (e) => { set('view', e.target.value); if (state.tab === 'viewers') { state.view = e.target.value; render(); } }; }
+
+  // ---- AI (Gemini) ----
+  (async () => {
+    const sel = $('#setAiModel');
+    if (sel) {
+      sel.innerHTML = MODELS.map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
+      sel.value = await getModel();
+      sel.onchange = async () => { await saveModel(sel.value); toast('اتحفظ الموديل'); };
+    }
+    const inp = $('#setAiKey');
+    const stateEl = $('#aiKeyState');
+    const paint = async () => {
+      const k = await getKey();
+      if (stateEl) stateEl.textContent = k ? 'المفتاح محفوظ على جهازك ✓' : 'مفيش مفتاح محفوظ';
+      if (inp) inp.value = '';
+    };
+    await paint();
+    const bs = $('#btnAiSaveKey');
+    if (bs) bs.onclick = async () => {
+      const v = (inp && inp.value || '').trim();
+      if (!v) { toast('الصق المفتاح الأول'); return; }
+      await saveKey(v);
+      await paint();
+      toast('اتحفظ المفتاح على جهازك');
+    };
+    const bc = $('#btnAiClearKey');
+    if (bc) bc.onclick = async () => { await clearKey(); await paint(); toast('اتمسح المفتاح'); };
+  })();
 
   $('#btnClearPos').onclick = async () => { await kvDelPrefix('pos:'); state.posCache.clear(); render(); toast('امسحت مواضع التوقف'); };
   $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta4:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
