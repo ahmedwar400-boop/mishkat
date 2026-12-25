@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=56';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=56';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=56';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=56';
+import { ICON } from './icons.js?v=57';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=57';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=57';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=57';
 
-const VERSION = 56;
+const VERSION = 57;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -200,7 +200,7 @@ function pickItemToBind() {
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
       <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
   sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
-    <div style="max-height:56vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div style="max-height:57vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
     <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
   m.hidden = false;
   $('#itCancel').onclick = () => { m.hidden = true; };
@@ -1210,6 +1210,8 @@ document.addEventListener('keydown', (e) => {
 function bindDrawer() {
   const s = state.settings;
   const set = (k, v) => { s[k] = v; saveSettings(); };
+  const md = $('#setMode');
+  if (md) { md.value = s.mode || 'normal'; md.onchange = (e) => { set('mode', e.target.value); toast(e.target.value === 'hidden' ? 'الوضع المتخفي شغال' : 'الوضع العادي'); }; }
   const sync = () => {
     $('#setTheme').value = s.theme;
     $('#setSubSize').value = s.subSize; $('#outSubSize').textContent = s.subSize + 'px';
@@ -1292,6 +1294,7 @@ async function pickFolder() {
   }
   try {
     const dir = await window.showDirectoryPicker({ id: 'mishkat-lib', mode: 'read' });
+    if (state.settings.mode === 'hidden') { await openHiddenDir(dir); return; }   // الوضع المتخفي: مفيش أي تسجيل
     await kvSet('handle:root', dir);
     await scanFolder(dir);
   } catch (e) {
@@ -1302,17 +1305,8 @@ async function pickFolder() {
 
 let hiddenBackup = null;
 
-async function enterHidden() {
-  if (!window.showOpenFilePicker) {
-    toast('المتصفح ده مش بيدعم اختيار ملف. استخدم كروم أو إيدج.');
-    return;
-  }
+async function openHidden(handles) {
   try {
-    const ext = [...VIDEO_EXT].map((e) => '.' + e);
-    const handles = await window.showOpenFilePicker({
-      id: 'mishkat-hidden', multiple: true,
-      types: [{ description: 'فيديو', accept: { 'video/*': ext } }],
-    });
     const items = [];
     for (const h of handles) {
       let f;
@@ -1337,6 +1331,15 @@ async function enterHidden() {
     if (e && e.name === 'AbortError') return;
     toast('مش قادر أفتح الملف');
   }
+}
+
+async function openHiddenDir(dir) {
+  const handles = [];
+  try {
+    for await (const f of walk(dir)) if (VIDEO_EXT.has(extOf(f.name))) handles.push(f.handle);
+  } catch (e) {}
+  if (!handles.length) { toast('مفيش فيديو في الفولدر ده'); return; }
+  await openHidden(handles);
 }
 
 function exitHidden() {
@@ -1364,6 +1367,7 @@ async function pickFiles() {
       id: 'mishkat-files', multiple: true,
       types: [{ description: 'فيديو', accept: { 'video/*': ext } }],
     });
+    if (state.settings.mode === 'hidden') { await openHidden(handles); return; }
     await addLooseFiles(handles);
   } catch (e) {
     if (e && e.name === 'AbortError') return;
@@ -1465,8 +1469,6 @@ async function init() {
   $('#cNext').onclick = () => { const n = state.queue.length; if (n) { state.sel = (state.sel + 1) % n; render(); } };
   $('#btnPick2').onclick = pickFolder;
   const pf = $('#btnPickFile'); if (pf) pf.onclick = pickFiles;
-  const bh = $('#btnHidden');
-  if (bh) bh.onclick = () => { $('#wallMore').hidden = true; enterHidden(); };
   const bo = $('#btnOpen'), bp = $('#openPanel');
   if (bo && bp) {
     bo.onclick = (e) => { e.stopPropagation(); bp.hidden = !bp.hidden; };

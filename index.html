@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=56">
+<link rel="stylesheet" href="styles.css?v=57">
 </head>
 <body>
 
@@ -63,7 +63,6 @@
     </div>
     <button id="btnTheme" class="btn wide"><span data-icon="moon"></span> نهار / ليل</button>
     <button id="btnKeys" class="btn wide"><span data-icon="kbd"></span> الاختصارات</button>
-    <button id="btnHidden" class="btn wide"><span data-icon="eye"></span> الوضع المخفي</button>
     <button id="btnSettings" class="btn wide"><span data-icon="gear"></span> الإعدادات</button>
   </div>
 </header>
@@ -187,6 +186,17 @@
   </div>
 
   <div class="sec">
+    <h4>الوضع</h4>
+    <div class="field"><label>الوضع</label>
+      <select id="setMode">
+        <option value="normal">عادي</option>
+        <option value="hidden">متخفي</option>
+      </select>
+    </div>
+    <div class="hint">في الوضع المتخفي، أي ملف بتفتحه بيتشغّل من غير ما يتسجل: مفيش مواضع توقف، مفيش سجل، ومش بيظهر في المكتبة العادية بعد كده. ملفاتك على جهازك زي ما هي. الخروج من الوضع من نفس المكان.</div>
+  </div>
+
+  <div class="sec">
     <h4>طريقة العرض</h4>
     <div class="field"><label class="switch"><input type="checkbox" id="setKeyBadges"><span>إظهار حروف المفاتيح على الأغلفة</span></label></div>
     <div class="field"><label>شكل المكتبة</label>
@@ -273,6 +283,6 @@
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
 <script src="js/vendor/mp4box.all.min.js"></script>
-<script type="module" src="js/app.js?v=56"></script>
+<script type="module" src="js/app.js?v=57"></script>
 </body>
 </html>
