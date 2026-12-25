@@ -1,6 +1,6 @@
-import { ICON } from './icons.js?v=52';
-import { parseSubtitles, SubtitleView } from './subs.js?v=52';
-import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=52';
+import { ICON } from './icons.js?v=53';
+import { parseSubtitles, SubtitleView } from './subs.js?v=53';
+import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=53';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -210,6 +210,7 @@ export class Player {
     const token = ++this._loadToken;
     this.item = item; this.list = list; this.index = index;
     this.cues = []; this.subView.setCues([]); this.subName = '';
+    this._aiCached = false;
     this.root.hidden = false;
     this._chromePin = null;
     this.root.classList.remove('idle');
@@ -439,6 +440,7 @@ export class Player {
       this.subOn = true;
       this.subsEl.style.display = '';
       const mins = Math.round((rec.seconds || 0) / 60);
+      this._aiCached = true;
       this._aiDone(`الترجمة جاهزة (${rec.cues.length} سطر لـ${mins} دقيقة)`);
     } catch (e) {
       if (e && e.name === 'AbortError') { this._aiHide(); this.toast('اتلغت الترجمة'); return; }
@@ -533,7 +535,7 @@ export class Player {
     const w = this.root.clientWidth || window.innerWidth || 1200;
     const base = Number(this.settings.subSize) || 44;
     const byH = base * Math.max(0.55, Math.min(1.5, h / 900));
-    const byW = w * 0.052;                    // never wider than the window allows
+    const byW = w * 0.053;                    // never wider than the window allows
     const px = Math.max(16, Math.round(Math.min(byH, byW)));
     this.root.style.setProperty('--sub-size', px + 'px');
     // keep the band clear of the bottom control bar at any window shape
