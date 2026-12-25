@@ -1,7 +1,7 @@
 // ترجمة تلقائية بالـAI (Gemini): بنفك الصوت من الفيديو هنا في المتصفح،
 // بنقسّمه أجزاء صغيرة، ونبعت كل جزء لجوجل، والنتيجة بتتحفظ لكل فيلم مرة واحدة.
 // المفتاح بيتخزن في المتصفح بس (IndexedDB) وعمره ما بيتحط في الكود ولا بيتبعت لحد غير جوجل.
-import { kvGet, kvSet, kvDel } from './db.js?v=54';
+import { kvGet, kvSet, kvDel } from './db.js?v=55';
 
 const KEY_ID = 'ai:key';
 const MODEL_ID = 'ai:model';
@@ -275,6 +275,7 @@ async function callGemini({ model, key, wav, offset, secs, signal }) {
     ] }],
     generationConfig: {
       temperature: 0.15,
+      thinkingConfig: { thinkingBudget: 0 },
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',

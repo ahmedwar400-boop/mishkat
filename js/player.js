@@ -1,6 +1,6 @@
-import { ICON } from './icons.js?v=54';
-import { parseSubtitles, SubtitleView } from './subs.js?v=54';
-import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=54';
+import { ICON } from './icons.js?v=55';
+import { parseSubtitles, SubtitleView } from './subs.js?v=55';
+import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=55';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -541,7 +541,7 @@ export class Player {
     const w = this.root.clientWidth || window.innerWidth || 1200;
     const base = Number(this.settings.subSize) || 44;
     const byH = base * Math.max(0.55, Math.min(1.5, h / 900));
-    const byW = w * 0.054;                    // never wider than the window allows
+    const byW = w * 0.055;                    // never wider than the window allows
     const px = Math.max(16, Math.round(Math.min(byH, byW)));
     this.root.style.setProperty('--sub-size', px + 'px');
     // keep the band clear of the bottom control bar at any window shape
