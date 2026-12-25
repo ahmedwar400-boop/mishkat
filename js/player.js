@@ -1,6 +1,6 @@
-import { ICON } from './icons.js?v=53';
-import { parseSubtitles, SubtitleView } from './subs.js?v=53';
-import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=53';
+import { ICON } from './icons.js?v=54';
+import { parseSubtitles, SubtitleView } from './subs.js?v=54';
+import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=54';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -103,6 +103,10 @@ export class Player {
     $('#pSpeed', this.root).onclick = (e) => this.speedMenu(e.currentTarget);
     $('#pFav', this.root).onclick = () => { if (this.item) { this.ctx.favourites.toggle(this.item.id); this._paintFav(); } };
     $('#pNote', this.root).onclick = () => this.reattach();
+    // لو شريط التحكم كبر أو صغر، الترجمة تفضل فوقه (مش تحته)
+    if (window.ResizeObserver) {
+      try { this._ro = new ResizeObserver(() => this._scaleSubs()); this._ro.observe($('.pbar.bottom', this.root)); } catch (e) {}
+    }
 
     const vol = $('#vol', this.root);
     vol.max = String(this.settings.maxBoost || 300);
@@ -385,6 +389,7 @@ export class Player {
       this.subName = 'ترجمة الـAI';
       this.subOn = true;
       this._aiCached = true;
+      this._scaleSubs();
       this.subsEl.style.display = '';
     } catch (e) { /* ignore */ }
   }
@@ -439,6 +444,7 @@ export class Player {
       this.subName = 'ترجمة الـAI';
       this.subOn = true;
       this.subsEl.style.display = '';
+      this._scaleSubs();
       const mins = Math.round((rec.seconds || 0) / 60);
       this._aiCached = true;
       this._aiDone(`الترجمة جاهزة (${rec.cues.length} سطر لـ${mins} دقيقة)`);
@@ -535,7 +541,7 @@ export class Player {
     const w = this.root.clientWidth || window.innerWidth || 1200;
     const base = Number(this.settings.subSize) || 44;
     const byH = base * Math.max(0.55, Math.min(1.5, h / 900));
-    const byW = w * 0.053;                    // never wider than the window allows
+    const byW = w * 0.054;                    // never wider than the window allows
     const px = Math.max(16, Math.round(Math.min(byH, byW)));
     this.root.style.setProperty('--sub-size', px + 'px');
     // keep the band clear of the bottom control bar at any window shape
