@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=51';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=51';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=51';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=51';
+import { ICON } from './icons.js?v=52';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=52';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=52';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=52';
 
-const VERSION = 51;
+const VERSION = 52;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);

@@ -1,7 +1,7 @@
 // ترجمة تلقائية بالـAI (Gemini): بنفك الصوت من الفيديو هنا في المتصفح،
 // بنقسّمه أجزاء صغيرة، ونبعت كل جزء لجوجل، والنتيجة بتتحفظ لكل فيلم مرة واحدة.
 // المفتاح بيتخزن في المتصفح بس (IndexedDB) وعمره ما بيتحط في الكود ولا بيتبعت لحد غير جوجل.
-import { kvGet, kvSet, kvDel } from './db.js?v=51';
+import { kvGet, kvSet, kvDel } from './db.js?v=52';
 
 const KEY_ID = 'ai:key';
 const MODEL_ID = 'ai:model';
@@ -154,7 +154,7 @@ async function extractMp4(file, { onChunk, onProgress, signal }) {
     if (!f32 || !f32.length) return;
     pcm.push(f32); pcmLen += f32.length;
     decodedSec += f32.length / SAMPLE_RATE;
-    if (onProgress) onProgress({ phase: 'extract', seconds: decodedSec, total: file.size ? Math.round((offset / file.size) * 100) : 0 });
+    if (onProgress) onProgress({ phase: 'extract', seconds: decodedSec, total: Math.min(100, Math.round((offset / file.size) * 100)) });
     while (pcmLen >= CHUNK_SEC * SAMPLE_RATE) await flushChunk(false);
   };
 
@@ -204,7 +204,7 @@ async function extractMp4(file, { onChunk, onProgress, signal }) {
     mp4.appendBuffer(buf);
     await drain();
     try { mp4.releaseUsedSamples(cfg ? cfg.trackId : 0, samples.length); } catch (e) {}
-    if (onProgress) onProgress({ phase: 'extract', seconds: decodedSec, total: Math.round((offset / file.size) * 100) });
+    if (onProgress) onProgress({ phase: 'extract', seconds: decodedSec, total: Math.min(100, Math.round((offset / file.size) * 100)) });
   }
   try { mp4.flush(); } catch (e) {}
   await drain();

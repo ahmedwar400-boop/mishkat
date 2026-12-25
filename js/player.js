@@ -1,6 +1,6 @@
-import { ICON } from './icons.js?v=51';
-import { parseSubtitles, SubtitleView } from './subs.js?v=51';
-import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=51';
+import { ICON } from './icons.js?v=52';
+import { parseSubtitles, SubtitleView } from './subs.js?v=52';
+import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=52';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -427,7 +427,7 @@ export class Player {
         onProgress: (o) => {
           if (!this.item || this.item.id !== item.id) return;
           const secs = Math.round(performance.now() - t0) / 1000;
-          if (o.phase === 'extract') this._aiShow(`بفك صوت الفيلم… ${o.done || 0}%`);
+          if (o.phase === 'extract') this._aiShow(`بفك صوت الفيلم… ${Math.min(100, o.done || 0)}%`);
           else if (o.phase === 'send') this._aiShow(`بترجم بالـAI… جزء ${o.done} من ${o.total} — ${Math.round(secs)} ثانية`);
           else if (o.phase === 'done') this._aiShow(`خلصت ${o.done} سطر`);
         },
