@@ -1,13 +1,14 @@
 // ترجمة تلقائية بالـAI (Gemini): بنفك الصوت من الفيديو هنا في المتصفح،
 // بنقسّمه أجزاء صغيرة، ونبعت كل جزء لجوجل، والنتيجة بتتحفظ لكل فيلم مرة واحدة.
 // المفتاح بيتخزن في المتصفح بس (IndexedDB) وعمره ما بيتحط في الكود ولا بيتبعت لحد غير جوجل.
-import { kvGet, kvSet, kvDel } from './db.js?v=62';
+import { kvGet, kvSet, kvDel } from './db.js?v=63';
 
 const KEY_ID = 'ai:key';
 const MODEL_ID = 'ai:model';
 const DEFAULT_MODEL = 'gemini-3.8-flash';
-const SAMPLE_RATE = 16200;
+const SAMPLE_RATE = 16300;
 const CHUNK_SEC = 210;                       // ≈ ٣.٥ دقيقة في الطلب الواحد (حوالي ٧ ميجا WAV)
+const FIRST_SEC = 55;                        // أول جزء صغير عشان أول ترجمة تظهر بسرعة
 const SLICE = 4 << 20;                       // بنقرأ الملف ٤ ميجا كل مرة
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
@@ -135,18 +136,33 @@ async function extractMp4(file, { onChunk, onProgress, signal }) {
   let pcm = [];
   let pcmLen = 0;
   let chunkIndex = 0;
+  let chunkStart = 0;
   let resampler = null;
   let decodedSec = 0;
 
+  const chunkLen = (i) => (i === 0 ? FIRST_SEC : CHUNK_SEC);
+
+  const takePcm = (n) => {
+    const out = new Float32Array(n);
+    let o = 0;
+    while (o < n && pcm.length) {
+      const head = pcm[0];
+      const need = n - o;
+      if (head.length <= need) { out.set(head, o); o += head.length; pcm.shift(); }
+      else { out.set(head.subarray(0, need), o); pcm[0] = head.subarray(need); o += need; }
+    }
+    pcmLen -= o;
+    return o === n ? out : out.subarray(0, o);
+  };
+
   const flushChunk = async (final) => {
-    const need = CHUNK_SEC * SAMPLE_RATE;
+    const need = Math.round(chunkLen(chunkIndex) * SAMPLE_RATE);
     if (!final && pcmLen < need) return;
     if (!pcmLen) return;
-    const all = new Float32Array(pcmLen);
-    let o = 0;
-    for (const p of pcm) { all.set(p, o); o += p.length; }
-    pcm = []; pcmLen = 0;
-    await onChunk({ index: chunkIndex, start: chunkIndex * CHUNK_SEC, wav: toWav(all) });
+    const all = takePcm(Math.min(need, pcmLen));
+    if (!all.length) return;
+    await onChunk({ index: chunkIndex, start: chunkStart, wav: toWav(all) });
+    chunkStart += all.length / SAMPLE_RATE;
     chunkIndex++;
   };
 
@@ -155,7 +171,7 @@ async function extractMp4(file, { onChunk, onProgress, signal }) {
     pcm.push(f32); pcmLen += f32.length;
     decodedSec += f32.length / SAMPLE_RATE;
     if (onProgress) onProgress({ phase: 'extract', seconds: decodedSec, total: Math.min(100, Math.round((offset / file.size) * 100)) });
-    while (pcmLen >= CHUNK_SEC * SAMPLE_RATE) await flushChunk(false);
+    while (pcmLen >= Math.round(chunkLen(chunkIndex) * SAMPLE_RATE)) await flushChunk(false);
   };
 
   mp4.onError = (e) => { throw new Error('mp4:' + (e && e.message)); };
@@ -227,12 +243,14 @@ async function extractDecodeAudioData(file, { onChunk, onProgress, signal }) {
     const d = buf.getChannelData(c);
     for (let i = 0; i < n; i++) all[i] += d[i] / ch;
   }
-  const per = CHUNK_SEC * SAMPLE_RATE;
-  let index = 0;
-  for (let start = 0; start < n; start += per, index++) {
+  let index = 0, pos = 0, startSec = 0;
+  while (pos < n) {
     if (signal && signal.aborted) throw new DOMException('aborted', 'AbortError');
-    await onChunk({ index, start: index * CHUNK_SEC, wav: toWav(all.subarray(start, Math.min(n, start + per))) });
-    if (onProgress) onProgress({ phase: 'extract', seconds: Math.min(buf.duration, (start + per) / SAMPLE_RATE), total: Math.round((start / n) * 100) });
+    const secs = index === 0 ? FIRST_SEC : CHUNK_SEC;
+    const len = Math.round(secs * SAMPLE_RATE);
+    await onChunk({ index, start: startSec, wav: toWav(all.subarray(pos, Math.min(n, pos + len))) });
+    if (onProgress) onProgress({ phase: 'extract', seconds: Math.min(buf.duration, (pos + len) / SAMPLE_RATE), total: Math.min(100, Math.round(((pos + len) / n) * 100)) });
+    pos += len; startSec += secs; index++;
   }
   return { seconds: buf.duration, chunks: index };
 }
@@ -348,7 +366,7 @@ async function sendWithRetry(args, tries = 4) {
 
 /* --------------------------------- التشغيل الكامل --------------------------------- */
 // onProgress({phase, done, total, seconds, text})
-export async function translateItem(item, { onProgress, signal } = {}) {
+export async function translateItem(item, { onProgress, onPartial, signal } = {}) {
   const key = await getKey();
   if (!key) { const e = new Error('no-key'); e.code = 'no-key'; throw e; }
   const model = await getModel();
@@ -370,7 +388,7 @@ export async function translateItem(item, { onProgress, signal } = {}) {
   const queue = [];
 
   const flush = async (final) => {
-    if (!final && queue.length < 2) return;
+    if (!final && queue.length < 1) return;
     const c = queue.shift();
     if (!c) return;
     if (doneChunks.has(c.index)) { report({ phase: 'send', done: sent, total: planned || c.index + 1, skipped: true }); return; }
@@ -380,13 +398,17 @@ export async function translateItem(item, { onProgress, signal } = {}) {
     if (!item.hidden) await kvSet('ai:chunk:' + cid + ':' + c.index, { cues: segs, at: Date.now() });
     for (const s of segs) cues.push(s);
     sent++;
+    if (onPartial && segs.length) {
+      const sofar = cues.slice().sort((a, b) => a.start - b.start);
+      try { onPartial(sofar); } catch (e) {}
+    }
     report({ phase: 'send', done: sent, total: planned || c.index + 1, seconds: c.start });
   };
 
   const onChunk = async (c) => {
     queue.push(c);
     planned = Math.max(planned, c.index + 1);
-    while (queue.length >= 2) await flush(false);
+    while (queue.length >= 1) await flush(false);
   };
 
   const dur = item.duration || 0;

@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=62';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=62';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=62';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=62';
+import { ICON } from './icons.js?v=63';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=63';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=63';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=63';
 
-const VERSION = 62;
+const VERSION = 63;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -46,13 +46,13 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.remove('show'), 2620);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2630);
 }
 
 function titleOf(name) {
   let t = baseOf(name).replace(/[._]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
   // strip common release junk
-  t = t.replace(/\b(1080p|720p|2162p|4k|bluray|brrip|webrip|web-dl|x264|x265|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/\b(1080p|720p|2163p|4k|bluray|brrip|webrip|web-dl|x264|x265|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
   return t || baseOf(name);
 }
 
@@ -200,7 +200,7 @@ function pickItemToBind() {
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
       <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
   sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
-    <div style="max-height:62vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div style="max-height:63vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
     <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
   m.hidden = false;
   $('#itCancel').onclick = () => { m.hidden = true; };
@@ -318,7 +318,7 @@ function openAlbumSwitcher(anchor) {
   document.body.appendChild(m);
   const w = m.offsetWidth, hh = m.offsetHeight;
   m.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
-  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 62)) + 'px';
+  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 63)) + 'px';
   albumState.el = m;
   setTimeout(() => document.addEventListener('pointerdown', albumOutside), 10);
 }
@@ -589,7 +589,7 @@ async function scanFolder(dir) {
   try {
     for await (const f of walk(dir)) {
       files.push(f);
-      if (files.length % 62 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
+      if (files.length % 63 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
     }
   } catch (e) {
     toast('مش قادر أقرأ الفولدر');
@@ -1149,11 +1149,11 @@ function onCarouselWheel(e) {
   const now = performance.now();
   const gap = now - _wheel.last;
   _wheel.last = now;
-  if (gap > 162) _wheel.acc = 0;            // a fresh gesture
+  if (gap > 163) _wheel.acc = 0;            // a fresh gesture
   if (Math.abs(d) < 2) return;
   _wheel.acc += d;
   if (now < _wheel.lock) return;            // throttled: one cover per gesture
-  if (gap > 162 || Math.abs(_wheel.acc) >= 262) {
+  if (gap > 163 || Math.abs(_wheel.acc) >= 263) {
     _wheel.lock = now + 190;
     _wheel.acc = 0;
     wheelStep(d > 0 ? 1 : -1);              // down / right = next
