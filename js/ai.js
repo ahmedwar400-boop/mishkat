@@ -1,12 +1,12 @@
 // ترجمة تلقائية بالـAI (Gemini): بنفك الصوت من الفيديو هنا في المتصفح،
 // بنقسّمه أجزاء صغيرة، ونبعت كل جزء لجوجل، والنتيجة بتتحفظ لكل فيلم مرة واحدة.
 // المفتاح بيتخزن في المتصفح بس (IndexedDB) وعمره ما بيتحط في الكود ولا بيتبعت لحد غير جوجل.
-import { kvGet, kvSet, kvDel } from './db.js?v=67';
+import { kvGet, kvSet, kvDel } from './db.js?v=68';
 
 const KEY_ID = 'ai:key';
 const MODEL_ID = 'ai:model';
 const DEFAULT_MODEL = 'gemini-3.6-flash';
-const SAMPLE_RATE = 16700;
+const SAMPLE_RATE = 16800;
 const CHUNK_SEC = 210;                       // ≈ ٣.٥ دقيقة في الطلب الواحد (حوالي ٧ ميجا WAV)
 const FIRST_SEC = 55;                        // أول جزء صغير عشان أول ترجمة تظهر بسرعة
 const SLICE = 4 << 20;                       // بنقرأ الملف ٤ ميجا كل مرة
@@ -20,7 +20,20 @@ export const MODELS = [
 
 /* --------------------------------- المفتاح والإعدادات --------------------------------- */
 export async function getKey() { return (await kvGet(KEY_ID)) || ''; }
-export async function saveKey(v) { return kvSet(KEY_ID, String(v || '').trim()); }
+// المفتاح بيتنضف من أي مسافات أو أسطر جديدة، وبنتأكد إن شكله معقول قبل ما نحفظه
+export function cleanKey(v) { return String(v == null ? '' : v).replace(/\s+/g, ''); }
+
+export function checkKeyFormat(raw) {
+  const k = cleanKey(raw);
+  if (!k) return { ok: false, key: k, reason: 'فاضي' };
+  if (k.length < 20) return { ok: false, key: k, reason: 'قصير أوي (' + k.length + ' حرف) — المفتاح عادة ٣٩ حرف أو أكتر' };
+  if (k.length > 200) return { ok: false, key: k, reason: 'طويل أوي (' + k.length + ' حرف) — شكله مش مفتاح' };
+  if (!/^(AIza|AQ\.)/.test(k)) return { ok: false, key: k, reason: 'مش بيبدأ بـ AIza أو AQ. — اتأكد إنه مفتاح API من AI Studio مش باسورد' };
+  if (/[^A-Za-z0-9._\-]/.test(k)) return { ok: false, key: k, reason: 'فيه رموز غريبة — غالبًا اتحفظ ناقص أو معاه حاجة تانية' };
+  return { ok: true, key: k, reason: '' };
+}
+
+export async function saveKey(v) { return kvSet(KEY_ID, cleanKey(v)); }
 export async function clearKey() { return kvDel(KEY_ID); }
 export async function getModel() { return (await kvGet(MODEL_ID)) || DEFAULT_MODEL; }
 export async function saveModel(v) { return kvSet(MODEL_ID, v || DEFAULT_MODEL); }
@@ -278,7 +291,7 @@ This audio clip is ${secs.toFixed(1)} seconds long and starts at ${offset.toFixe
 Rules: skip music, noise and non-speech; keep names and numbers as they are; each subtitle max 42 characters per line, max 2 lines; do not merge two different sentences into one subtitle.
 Return ONLY JSON: {"segments":[{"s":0.0,"e":2.4,"t":"النص العربي"}]} where s and e are seconds measured from the START OF THIS CLIP.`;
 
-function b67(bytes) {
+function b68(bytes) {
   let s = '';
   const CH = 0x8000;
   for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
@@ -289,7 +302,7 @@ async function callGemini({ model, key, wav, offset, secs, signal, noThinking })
   const body = {
     contents: [{ role: 'user', parts: [
       { text: PROMPT(offset, secs) },
-      { inline_data: { mime_type: 'audio/wav', data: b67(wav) } },
+      { inline_data: { mime_type: 'audio/wav', data: b68(wav) } },
     ] }],
     generationConfig: {
       temperature: 0.15,
@@ -326,8 +339,17 @@ async function callGemini({ model, key, wav, offset, secs, signal, noThinking })
   }
   if (!r.ok) {
     const txt = await r.text().catch(() => '');
-    const err = new Error('api:' + r.status + ':' + txt.slice(0, 300));
+    let msg = '', code = '';
+    try {
+      const j = JSON.parse(txt);
+      msg = (j.error && j.error.message) || '';
+      code = (j.error && j.error.status) || '';
+    } catch (e) { msg = txt.slice(0, 200); }
+    const safe = String(msg).replace(/AIza[0-9A-Za-z_\-]{8,}|AQ\.[0-9A-Za-z_.\-]{8,}/g, '[key]');
+    const err = new Error('api:' + r.status + ':' + code + ':' + safe.slice(0, 240));
     err.status = r.status;
+    err.google = safe;
+    err.googleCode = code;
     throw err;
   }
   const j = await r.json();
@@ -453,6 +475,29 @@ export async function translateItem(item, { onProgress, onPartial, signal } = {}
   if (!item.hidden) await kvSet(cid, rec);
   report({ phase: 'done', done: uniq.length, total: uniq.length, seconds: rec.seconds });
   return rec;
+}
+
+// فحص سريع للمفتاح: طلب نصي صغير جدًا ونرجّع رد جوجل بالظبط
+export async function testKey(keyOverride) {
+  const key = cleanKey(keyOverride || (await getKey()));
+  const fmt = checkKeyFormat(key);
+  if (!fmt.ok) return { ok: false, stage: 'format', message: fmt.reason };
+  const model = await getModel();
+  const url = API + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+  try {
+    const r = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'اكتب كلمة: تمام' }] }], generationConfig: { maxOutputTokens: 8 } }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const txt = await r.text();
+    if (r.ok) return { ok: true, stage: 'done', model, message: 'المفتاح شغال' };
+    let msg = '', code = '';
+    try { const j = JSON.parse(txt); msg = (j.error && j.error.message) || ''; code = (j.error && j.error.status) || ''; } catch (e) { msg = txt.slice(0, 200); }
+    return { ok: false, stage: 'api', status: r.status, code, model, message: String(msg).replace(/AIza[0-9A-Za-z_\-]{8,}|AQ\.[0-9A-Za-z_.\-]{8,}/g, '[key]').slice(0, 240) };
+  } catch (e) {
+    return { ok: false, stage: 'network', model, message: String((e && e.message) || e).slice(0, 200) };
+  }
 }
 
 export const AI_INFO = { CHUNK_SEC, SAMPLE_RATE, DEFAULT_MODEL };

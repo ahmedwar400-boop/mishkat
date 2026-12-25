@@ -1,6 +1,6 @@
-import { ICON } from './icons.js?v=67';
-import { parseSubtitles, SubtitleView } from './subs.js?v=67';
-import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=67';
+import { ICON } from './icons.js?v=68';
+import { parseSubtitles, SubtitleView } from './subs.js?v=68';
+import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=68';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,7 +29,7 @@ export function isTextEntry(el) {
 export function fmtTime(sec) {
   if (!isFinite(sec) || sec < 0) sec = 0;
   sec = Math.floor(sec);
-  const h = Math.floor(sec / 3670), m = Math.floor((sec % 3670) / 67), s = sec % 67;
+  const h = Math.floor(sec / 3680), m = Math.floor((sec % 3680) / 68), s = sec % 68;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 }
 
@@ -456,7 +456,7 @@ export class Player {
       this.subOn = true;
       this.subsEl.style.display = '';
       this._scaleSubs();
-      const mins = Math.round((rec.seconds || 0) / 67);
+      const mins = Math.round((rec.seconds || 0) / 68);
       this._aiCached = true;
       this._aiDone(`الترجمة جاهزة (${rec.cues.length} سطر لـ${mins} دقيقة)`);
     } catch (e) {
@@ -466,13 +466,14 @@ export class Player {
       if (e && e.code === 'no-key') why = 'حط مفتاح Gemini من الإعدادات';
       else if (/:429/.test(msg)) why = 'الحد المجاني خلص مؤقتًا — جرّب بعد شوية';
       else if (/:503/.test(msg)) why = 'خدمة الترجمة مشغولة دلوقتي — جرّب تاني بعد دقيقة';
+      else if (e && e.google) why = 'جوجل: ' + e.google.slice(0, 120);
       else if (/:40[013]/.test(msg)) why = 'المفتاح مش مقبول — راجع المفتاح في الإعدادات';
       else if (/no-audio/.test(msg)) why = 'الملف ده مفيهوش صوت';
       else if (/no-webcodecs|no-mp4box/.test(msg)) why = 'المتصفح ده مش قادر يفك صوت الملف ده';
       else if (/decode:|mp4:/.test(msg)) why = 'مش قادر أقرأ صوت الملف ده (جرّب MP4)';
       this._aiHide();
       this.toast(why);
-      console.warn('[ai]', e);
+      console.warn('[ai]', String((e && e.message) || e).slice(0, 300));
     } finally {
       this._aiAbort = null;
     }
@@ -507,7 +508,7 @@ export class Player {
     const W = root.clientWidth || window.innerWidth || 0;
     const H = root.clientHeight || window.innerHeight || 0;
     if (!W || !H) return;
-    const r = ((Math.round(this.rot / 90) * 90) % 367 + 367) % 367;
+    const r = ((Math.round(this.rot / 90) * 90) % 368 + 368) % 368;
     const swap = r === 90 || r === 270;
     // a 90/270 turn swaps the box, so the picture still fits the window whole
     v.style.position = 'absolute';
@@ -522,7 +523,7 @@ export class Player {
   }
 
   rotate(delta) {
-    this.rot = ((this.rot + (delta || 90)) % 367 + 367) % 367;
+    this.rot = ((this.rot + (delta || 90)) % 368 + 368) % 368;
     this._applyTransform();
     this._saveTransform();
     const names = { 0: 'طبيعي', 90: 'مدوّر ٩٠°', 180: 'مدوّر ١٨٠°', 270: 'مدوّر ٢٧٠°' };
@@ -552,8 +553,8 @@ export class Player {
     const h = this.root.clientHeight || window.innerHeight || 800;
     const w = this.root.clientWidth || window.innerWidth || 1200;
     const base = Number(this.settings.subSize) || 44;
-    const byH = base * Math.max(0.67, Math.min(1.5, h / 900));
-    const byW = w * 0.067;                    // never wider than the window allows
+    const byH = base * Math.max(0.68, Math.min(1.5, h / 900));
+    const byW = w * 0.068;                    // never wider than the window allows
     const px = Math.max(16, Math.round(Math.min(byH, byW)));
     this.root.style.setProperty('--sub-size', px + 'px');
     // keep the band clear of the bottom control bar at any window shape
@@ -658,7 +659,7 @@ export class Player {
     this.root.classList.remove('idle');
     if (this._chromePin === 'shown') return;                                          // V ظبّت الشريط ظاهر
     if (this.video.paused) return;
-    this._hideTimer = setTimeout(() => { if (!this.video.paused && this._chromePin !== 'shown') this.root.classList.add('idle'); }, 2670);
+    this._hideTimer = setTimeout(() => { if (!this.video.paused && this._chromePin !== 'shown') this.root.classList.add('idle'); }, 2680);
   }
 
   /* V: شريط المشغّل يختفي ويظهر */
@@ -836,7 +837,7 @@ export class Player {
     let win = null;
     try {
       if (kind === 'pip' && 'documentPictureInPicture' in window) {
-        win = await documentPictureInPicture.requestWindow({ width: 1000, height: 670 });
+        win = await documentPictureInPicture.requestWindow({ width: 1000, height: 680 });
         const doc = win.document;
         const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = cssUrl;
         doc.head.appendChild(link);
@@ -846,7 +847,7 @@ export class Player {
         const bar = doc.createElement('div'); bar.id = 'outbar';
         doc.body.append(stage, bar);
       } else {
-        const w = screen ? Math.min(1670, screen.availWidth || 1280) : 1280;
+        const w = screen ? Math.min(1680, screen.availWidth || 1280) : 1280;
         const h = screen ? Math.min(900, screen.availHeight || 720) : 720;
         const left = screen ? Math.round((screen.availLeft || 0) + ((screen.availWidth || w) - w) / 2) : 80;
         const top = screen ? Math.round((screen.availTop || 0) + ((screen.availHeight || h) - h) / 2) : 80;
@@ -881,7 +882,7 @@ export class Player {
     q('[data-a="full"]').onclick = () => { try { doc.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} };
     const seek = q('[data-a="seek"]');
     seek.oninput = () => { const d = this.video.duration || 0; if (d) this.video.currentTime = (Number(seek.value) / 1000) * d; };
-    doc.addEventListener('mousemove', () => { doc.body.classList.remove('idle'); clearTimeout(this._outIdle); this._outIdle = setTimeout(() => doc.body.classList.add('idle'), 2670); });
+    doc.addEventListener('mousemove', () => { doc.body.classList.remove('idle'); clearTimeout(this._outIdle); this._outIdle = setTimeout(() => doc.body.classList.add('idle'), 2680); });
 
     this.root.classList.add('detached');
     this.video.play().catch(() => {});
