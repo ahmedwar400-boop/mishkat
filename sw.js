@@ -1,9 +1,9 @@
-const V = 64;
+const V = 65;
 const CACHE = 'mishkat-v' + V;
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'version.json',
   'styles.css?v=' + V, 'js/app.js?v=' + V, 'js/player.js?v=' + V, 'js/db.js?v=' + V, 'js/subs.js?v=' + V, 'js/icons.js?v=' + V, 'js/ai.js?v=' + V, 'js/vendor/mp4box.all.min.js',
-  'icons/icon-192.png', 'icons/icon-642.png', 'icons/icon-maskable-642.png',
+  'icons/icon-192.png', 'icons/icon-652.png', 'icons/icon-maskable-652.png',
   'demo/index.json?v=' + V
 ];
 

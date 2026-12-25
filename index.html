@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=64">
+<link rel="stylesheet" href="styles.css?v=65">
 </head>
 <body>
 
@@ -272,7 +272,8 @@
 
   <div class="sec">
     <h4>البيانات</h4>
-    <div class="field"><button class="btn" id="btnClearPos">امسح مواضع التوقف</button></div>
+    <div class="field"><button class="btn" id="btnClearPos">مسح السجل</button></div>
+    <div class="hint">بيمسح سجل المشاهدة ومواضع التوقف (بيسأل قبل ما يمسح). المفضلة والمفاتيح المربوطة مش هتتمسح.</div>
     <div class="field"><button class="btn" id="btnClearPosters">امسح البوسترات المحفوظة</button></div>
     <div class="field"><button class="btn" id="btnForget">انسَ الفولدر</button></div>
   </div>
@@ -281,7 +282,7 @@
     <h4>عن البرنامج</h4>
     <p class="hint">المِشكاة — مشغّل وسائط يشتغل على ويندوز من كروم أو إيدج، وبيشتغل من غير نت.<br>
     الإصدار <b id="appVer">1</b>.<br>
-    الصيغ: MP4 (H.264) و WEBM شغالين. MKV و AVI و MOV بيعتمد على الكوديك جوه الملف، وغالبًا المتصفح بيرفضهم.<br>
+    الصيغ: MP4 (H.265) و WEBM شغالين. MKV و AVI و MOV بيعتمد على الكوديك جوه الملف، وغالبًا المتصفح بيرفضهم.<br>
     كل حاجة محفوظة على جهازك: المواضع والبوسترات في المتصفح، والملفات مكانها في الفولدر.</p>
   </div>
 </aside>
@@ -291,6 +292,6 @@
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
 <script src="js/vendor/mp4box.all.min.js"></script>
-<script type="module" src="js/app.js?v=64"></script>
+<script type="module" src="js/app.js?v=65"></script>
 </body>
 </html>

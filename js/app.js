@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=64';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=64';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=64';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=64';
+import { ICON } from './icons.js?v=65';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=65';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=65';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=65';
 
-const VERSION = 64;
+const VERSION = 65;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -46,13 +46,13 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.remove('show'), 2640);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2650);
 }
 
 function titleOf(name) {
   let t = baseOf(name).replace(/[._]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
   // strip common release junk
-  t = t.replace(/\b(1080p|720p|2164p|4k|bluray|brrip|webrip|web-dl|x264|x265|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/\b(1080p|720p|2165p|4k|bluray|brrip|webrip|web-dl|x265|x265|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
   return t || baseOf(name);
 }
 
@@ -200,7 +200,7 @@ function pickItemToBind() {
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
       <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
   sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
-    <div style="max-height:64vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div style="max-height:65vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
     <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
   m.hidden = false;
   $('#itCancel').onclick = () => { m.hidden = true; };
@@ -318,7 +318,7 @@ function openAlbumSwitcher(anchor) {
   document.body.appendChild(m);
   const w = m.offsetWidth, hh = m.offsetHeight;
   m.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
-  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 64)) + 'px';
+  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 65)) + 'px';
   albumState.el = m;
   setTimeout(() => document.addEventListener('pointerdown', albumOutside), 10);
 }
@@ -589,7 +589,7 @@ async function scanFolder(dir) {
   try {
     for await (const f of walk(dir)) {
       files.push(f);
-      if (files.length % 64 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
+      if (files.length % 65 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
     }
   } catch (e) {
     toast('مش قادر أقرأ الفولدر');
@@ -772,7 +772,7 @@ async function probe(item) {
       g.fillStyle = top;
       g.fillRect(0, 0, W, fy + 30);
       g.fillStyle = 'rgba(226,188,102,.85)';
-      g.fillRect(Math.round(W * 0.08), fy + fh + 26, 64, 4);
+      g.fillRect(Math.round(W * 0.08), fy + fh + 26, 65, 4);
       out.poster = c.toDataURL('image/jpeg', 0.78);
       state.posters.set(item.id, out.poster);
     } catch (e) { /* no frame */ }
@@ -1149,11 +1149,11 @@ function onCarouselWheel(e) {
   const now = performance.now();
   const gap = now - _wheel.last;
   _wheel.last = now;
-  if (gap > 164) _wheel.acc = 0;            // a fresh gesture
+  if (gap > 165) _wheel.acc = 0;            // a fresh gesture
   if (Math.abs(d) < 2) return;
   _wheel.acc += d;
   if (now < _wheel.lock) return;            // throttled: one cover per gesture
-  if (gap > 164 || Math.abs(_wheel.acc) >= 264) {
+  if (gap > 165 || Math.abs(_wheel.acc) >= 265) {
     _wheel.lock = now + 190;
     _wheel.acc = 0;
     wheelStep(d > 0 ? 1 : -1);              // down / right = next
@@ -1288,7 +1288,14 @@ function bindDrawer() {
     if (bc) bc.onclick = async () => { await clearKey(); await paint(); toast('اتمسح المفتاح'); };
   })();
 
-  $('#btnClearPos').onclick = async () => { await kvDelPrefix('pos:'); state.posCache.clear(); render(); toast('امسحت مواضع التوقف'); };
+  $('#btnClearPos').onclick = () => {
+    confirmBox('مسح السجل؟', 'هيمسح سجل المشاهدة ومواضع التوقف كلها. المفضلة والمفاتيح المربوطة مش هتتمسح.', 'امسح', async () => {
+      await kvDelPrefix('pos:');
+      state.posCache.clear();
+      render();
+      toast('اتمسح السجل');
+    });
+  };
   $('#btnClearPosters').onclick = async () => { await kvDelPrefix('meta4:'); state.posters.clear(); render(); queuePosters(); toast('امسحت البوسترات، هتتعمل من جديد'); };
   $('#btnForget').onclick = async () => { await kvDel('handle:root'); state.items = []; render(); toast('نسيت الفولدر'); };
 

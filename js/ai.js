@@ -1,12 +1,12 @@
 // ترجمة تلقائية بالـAI (Gemini): بنفك الصوت من الفيديو هنا في المتصفح،
 // بنقسّمه أجزاء صغيرة، ونبعت كل جزء لجوجل، والنتيجة بتتحفظ لكل فيلم مرة واحدة.
 // المفتاح بيتخزن في المتصفح بس (IndexedDB) وعمره ما بيتحط في الكود ولا بيتبعت لحد غير جوجل.
-import { kvGet, kvSet, kvDel } from './db.js?v=64';
+import { kvGet, kvSet, kvDel } from './db.js?v=65';
 
 const KEY_ID = 'ai:key';
 const MODEL_ID = 'ai:model';
 const DEFAULT_MODEL = 'gemini-3.8-flash';
-const SAMPLE_RATE = 16400;
+const SAMPLE_RATE = 16500;
 const CHUNK_SEC = 210;                       // ≈ ٣.٥ دقيقة في الطلب الواحد (حوالي ٧ ميجا WAV)
 const FIRST_SEC = 55;                        // أول جزء صغير عشان أول ترجمة تظهر بسرعة
 const SLICE = 4 << 20;                       // بنقرأ الملف ٤ ميجا كل مرة
@@ -278,7 +278,7 @@ This audio clip is ${secs.toFixed(1)} seconds long and starts at ${offset.toFixe
 Rules: skip music, noise and non-speech; keep names and numbers as they are; each subtitle max 42 characters per line, max 2 lines; do not merge two different sentences into one subtitle.
 Return ONLY JSON: {"segments":[{"s":0.0,"e":2.4,"t":"النص العربي"}]} where s and e are seconds measured from the START OF THIS CLIP.`;
 
-function b64(bytes) {
+function b65(bytes) {
   let s = '';
   const CH = 0x8000;
   for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
@@ -289,7 +289,7 @@ async function callGemini({ model, key, wav, offset, secs, signal }) {
   const body = {
     contents: [{ role: 'user', parts: [
       { text: PROMPT(offset, secs) },
-      { inline_data: { mime_type: 'audio/wav', data: b64(wav) } },
+      { inline_data: { mime_type: 'audio/wav', data: b65(wav) } },
     ] }],
     generationConfig: {
       temperature: 0.15,
