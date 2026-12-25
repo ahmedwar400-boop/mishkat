@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=61">
+<link rel="stylesheet" href="styles.css?v=62">
 </head>
 <body>
 
@@ -229,20 +229,18 @@
       </select>
     </div>
     <div class="field"><label class="switch"><input type="checkbox" id="setSubOn"><span>الترجمة شغالة</span></label></div>
-  </div>
-
-  <div class="sec">
-    <h4>ترجمة تلقائية بالـAI</h4>
+    <hr>
+    <div class="field"><label class="switch"><input type="checkbox" id="setAiOn"><span>ترجمة تلقائية بالـAI (لما مفيش ملف ترجمة)</span></label></div>
     <div class="field"><label>مفتاح Gemini</label><input id="setAiKey" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false"></div>
     <div class="field">
       <button class="btn" id="btnAiSaveKey" type="button">احفظ المفتاح</button>
       <button class="btn" id="btnAiClearKey" type="button">امسح المفتاح</button>
       <span class="count" id="aiKeyState"></span>
     </div>
-    <div class="hint">المفتاح بيتخزن على جهازك بس (جوه المتصفح)، ومش بيتبعت لأي حاجة غير جوجل. البرنامج بيبعت مقاطع صوت قصيرة من الفيلم عشان يطلّع الترجمة.</div>
+    <div class="hint">المفتاح بيتخزن على جهازك بس (جوه البرنامج)، ومش بيتبعت لأي حاجة غير جوجل. البرنامج بيبعت مقاطع صوت قصيرة من الفيلم عشان يطلّع الترجمة.</div>
     <div class="field"><label>الموديل</label><select id="setAiModel" class="btn-sel"></select></div>
-    <div class="hint">أول مرة: اعمل مفتاح مجاني من Google AI Studio، الصقه هنا، وبعدها افتح أي فيلم من غير ترجمة واختار «ترجمة تلقائية بالـAI» من قايمة ⋮.</div>
   </div>
+
 
   <div class="sec">
     <h4>التشغيل</h4>
@@ -293,6 +291,6 @@
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
 <script src="js/vendor/mp4box.all.min.js"></script>
-<script type="module" src="js/app.js?v=61"></script>
+<script type="module" src="js/app.js?v=62"></script>
 </body>
 </html>

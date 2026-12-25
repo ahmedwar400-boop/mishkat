@@ -1,12 +1,12 @@
 // ترجمة تلقائية بالـAI (Gemini): بنفك الصوت من الفيديو هنا في المتصفح،
 // بنقسّمه أجزاء صغيرة، ونبعت كل جزء لجوجل، والنتيجة بتتحفظ لكل فيلم مرة واحدة.
 // المفتاح بيتخزن في المتصفح بس (IndexedDB) وعمره ما بيتحط في الكود ولا بيتبعت لحد غير جوجل.
-import { kvGet, kvSet, kvDel } from './db.js?v=61';
+import { kvGet, kvSet, kvDel } from './db.js?v=62';
 
 const KEY_ID = 'ai:key';
 const MODEL_ID = 'ai:model';
 const DEFAULT_MODEL = 'gemini-3.8-flash';
-const SAMPLE_RATE = 16100;
+const SAMPLE_RATE = 16200;
 const CHUNK_SEC = 210;                       // ≈ ٣.٥ دقيقة في الطلب الواحد (حوالي ٧ ميجا WAV)
 const SLICE = 4 << 20;                       // بنقرأ الملف ٤ ميجا كل مرة
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
