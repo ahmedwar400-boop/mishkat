@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=60';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=60';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=60';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=60';
+import { ICON } from './icons.js?v=61';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=61';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=61';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=61';
 
-const VERSION = 60;
+const VERSION = 61;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -46,13 +46,13 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2610);
 }
 
 function titleOf(name) {
   let t = baseOf(name).replace(/[._]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
   // strip common release junk
-  t = t.replace(/\b(1080p|720p|2160p|4k|bluray|brrip|webrip|web-dl|x264|x265|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/\b(1080p|720p|2161p|4k|bluray|brrip|webrip|web-dl|x264|x265|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
   return t || baseOf(name);
 }
 
@@ -200,7 +200,7 @@ function pickItemToBind() {
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
       <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
   sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
-    <div style="max-height:60vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div style="max-height:61vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
     <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
   m.hidden = false;
   $('#itCancel').onclick = () => { m.hidden = true; };
@@ -318,7 +318,7 @@ function openAlbumSwitcher(anchor) {
   document.body.appendChild(m);
   const w = m.offsetWidth, hh = m.offsetHeight;
   m.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
-  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 60)) + 'px';
+  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 61)) + 'px';
   albumState.el = m;
   setTimeout(() => document.addEventListener('pointerdown', albumOutside), 10);
 }
@@ -589,7 +589,7 @@ async function scanFolder(dir) {
   try {
     for await (const f of walk(dir)) {
       files.push(f);
-      if (files.length % 60 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
+      if (files.length % 61 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
     }
   } catch (e) {
     toast('مش قادر أقرأ الفولدر');
@@ -1071,7 +1071,7 @@ const player = new Player({
   onStep: (n) => { if (state.queue[n]) openAt(state.queue, n); },
   onToggleWall: (force) => toggleWall(force),
   onExit: () => { exitHidden(); render(); focusCard(state.focusIdx); },
-  onOpenChooser: () => { player.close(); setTimeout(showOpenChooser, 160); },
+  onOpenChooser: () => { player.close(); setTimeout(() => pressOpenKey('0'), 200); },
 });
 
 let lastPlayed = null;
@@ -1149,11 +1149,11 @@ function onCarouselWheel(e) {
   const now = performance.now();
   const gap = now - _wheel.last;
   _wheel.last = now;
-  if (gap > 160) _wheel.acc = 0;            // a fresh gesture
+  if (gap > 161) _wheel.acc = 0;            // a fresh gesture
   if (Math.abs(d) < 2) return;
   _wheel.acc += d;
   if (now < _wheel.lock) return;            // throttled: one cover per gesture
-  if (gap > 160 || Math.abs(_wheel.acc) >= 260) {
+  if (gap > 161 || Math.abs(_wheel.acc) >= 261) {
     _wheel.lock = now + 190;
     _wheel.acc = 0;
     wheelStep(d > 0 ? 1 : -1);              // down / right = next
@@ -1177,7 +1177,7 @@ document.addEventListener('keydown', (e) => {
   const wallOpen = document.body.classList.contains('wall-open');
   if (typing && e.key !== 'Escape') return;          // letters belong to the search box
   if (player.isOpen && !wallOpen) return;
-  if (!player.isOpen && k === '0') { e.preventDefault(); showOpenChooser(); return; }
+  if (!player.isOpen && k === '0') { e.preventDefault(); pressOpenKey('0'); return; }
   if (k === 'c') { e.preventDefault(); toggleCovers(); return; }
   if (!player.isOpen && k === 'v') { e.preventDefault(); toggleWall(); return; }
   if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); revealPrivate(true); return; }
@@ -1215,6 +1215,10 @@ document.addEventListener('keydown', (e) => {
 function bindDrawer() {
   const s = state.settings;
   const set = (k, v) => { s[k] = v; saveSettings(); };
+  const k0s = $('#btnK0Set'), k0c = $('#btnK0Clear');
+  if (k0s) k0s.onclick = () => bindKeyToFile('0');
+  if (k0c) k0c.onclick = async () => { await kvDel('keyfile:0'); paintKeySlots(); toast('اتمسح الربط'); };
+  paintKeySlots();
   const md = $('#setMode');
   if (md) { md.value = s.mode || 'normal'; md.onchange = (e) => { set('mode', e.target.value); toast(e.target.value === 'hidden' ? 'الوضع المتخفي شغال' : 'الوضع العادي'); }; }
   const sync = () => {
@@ -1359,6 +1363,80 @@ function exitHidden() {
     hiddenBackup = null;
   }
   render();
+}
+
+/* ---------------------- مفاتيح سريعة مربوطة بملف ---------------------- */
+const KEY_SLOTS = ['0'];
+
+async function keyBinding(key) {
+  try { return await kvGet('keyfile:' + key); } catch (e) { return null; }
+}
+
+async function itemFromHandle(handle, hidden) {
+  const f = await handle.getFile();
+  return {
+    id: (hidden ? 'hidden:' : 'key:') + f.name + ':' + f.size + ':' + f.lastModified,
+    rel: f.name, name: f.name, title: titleOf(f.name), ext: extOf(f.name),
+    size: f.size, mtime: f.lastModified, subs: [], coverUrl: null, hidden: !!hidden,
+    getFile: () => handle.getFile(),
+  };
+}
+
+async function pressOpenKey(key) {
+  const b = await keyBinding(key);
+  if (b && b.handle) {
+    try {
+      if (b.handle.queryPermission) {
+        const p = await b.handle.queryPermission({ mode: 'read' });
+        if (p !== 'granted') await b.handle.requestPermission({ mode: 'read' });
+      }
+      if (state.settings.mode === 'hidden') { await openHidden([b.handle]); return; }
+      const it = await itemFromHandle(b.handle, false);
+      openAt([it], 0);
+      return;
+    } catch (e) {
+      toast('الملف المربوط بحرف ' + key + ' مش مفتوح — اربطه من الإعدادات');
+    }
+  }
+  if (window.desktop && b && b.path) {
+    // نسخة ويندوز: مسار على القرص
+    const it = { id: 'key:' + b.path, rel: b.name, name: b.name, title: titleOf(b.name), ext: extOf(b.name), size: b.size || 0, mtime: b.mtime || 0, subs: [], coverUrl: null, getFile: async () => (await fetch(window.desktop.urlFor(b.path))).blob() };
+    openAt([it], 0);
+    return;
+  }
+  showOpenChooser();
+}
+
+async function bindKeyToFile(key) {
+  if (window.desktop) {
+    const files = await window.desktop.pickFile({ multiple: false });
+    if (!files || !files.length) return;
+    const f = files[0];
+    await kvSet('keyfile:' + key, { path: f.path, name: f.name, size: f.size, mtime: f.mtime });
+    paintKeySlots();
+    toast('اتربط حرف ' + key + ' بـ«' + f.name + '»');
+    return;
+  }
+  if (!window.showOpenFilePicker) { toast('المتصفح ده مش بيدعم اختيار ملف'); return; }
+  try {
+    const ext = [...VIDEO_EXT].map((e) => '.' + e);
+    const hs = await window.showOpenFilePicker({ id: 'mishkat-key-' + key, multiple: false, types: [{ description: 'فيديو', accept: { 'video/*': ext } }] });
+    const h = hs && hs[0];
+    if (!h) return;
+    const f = await h.getFile();
+    await kvSet('keyfile:' + key, { handle: h, name: f.name, size: f.size, mtime: f.lastModified });
+    paintKeySlots();
+    toast('اتربط حرف ' + key + ' بـ«' + f.name + '»');
+  } catch (e) { if (e && e.name === 'AbortError') return; toast('مش قادر أربط الملف'); }
+}
+
+async function paintKeySlots() {
+  for (const k of KEY_SLOTS) {
+    const el = $('#k' + k + 'Name');
+    if (!el) continue;
+    const b = await keyBinding(k);
+    el.textContent = b && (b.handle || b.path) ? 'مربوط بـ«' + (b.name || 'ملف') + '»' : 'مش مربوط';
+  }
 }
 
 function showOpenChooser() {

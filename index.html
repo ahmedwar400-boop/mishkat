@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=60">
+<link rel="stylesheet" href="styles.css?v=61">
 </head>
 <body>
 
@@ -197,6 +197,16 @@
   </div>
 
   <div class="sec">
+    <h4>مفاتيح سريعة</h4>
+    <div class="field"><label>حرف 0</label><span class="count" id="k0Name">مش مربوط</span></div>
+    <div class="field">
+      <button class="btn" id="btnK0Set" type="button">اربطه بملف</button>
+      <button class="btn" id="btnK0Clear" type="button">امسح الربط</button>
+    </div>
+    <div class="hint">لو مربوط بملف: دوس 0 يشغّله على طول. لو مش مربوط: 0 بيفتح اختيار ملف أو مجلد.</div>
+  </div>
+
+  <div class="sec">
     <h4>طريقة العرض</h4>
     <div class="field"><label class="switch"><input type="checkbox" id="setKeyBadges"><span>إظهار حروف المفاتيح على الأغلفة</span></label></div>
     <div class="field"><label>شكل المكتبة</label>
@@ -283,6 +293,6 @@
 <input id="subFile" type="file" accept=".srt,.vtt,text/vtt" hidden>
 
 <script src="js/vendor/mp4box.all.min.js"></script>
-<script type="module" src="js/app.js?v=60"></script>
+<script type="module" src="js/app.js?v=61"></script>
 </body>
 </html>
