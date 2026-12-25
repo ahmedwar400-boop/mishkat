@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=65';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=65';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=65';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=65';
+import { ICON } from './icons.js?v=66';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=66';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=66';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=66';
 
-const VERSION = 65;
+const VERSION = 66;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -46,13 +46,13 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.remove('show'), 2650);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2660);
 }
 
 function titleOf(name) {
   let t = baseOf(name).replace(/[._]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
   // strip common release junk
-  t = t.replace(/\b(1080p|720p|2165p|4k|bluray|brrip|webrip|web-dl|x265|x265|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/\b(1080p|720p|2166p|4k|bluray|brrip|webrip|web-dl|x266|x266|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
   return t || baseOf(name);
 }
 
@@ -200,7 +200,7 @@ function pickItemToBind() {
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
       <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
   sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
-    <div style="max-height:65vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div style="max-height:66vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
     <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
   m.hidden = false;
   $('#itCancel').onclick = () => { m.hidden = true; };
@@ -318,7 +318,7 @@ function openAlbumSwitcher(anchor) {
   document.body.appendChild(m);
   const w = m.offsetWidth, hh = m.offsetHeight;
   m.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
-  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 65)) + 'px';
+  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 66)) + 'px';
   albumState.el = m;
   setTimeout(() => document.addEventListener('pointerdown', albumOutside), 10);
 }
@@ -589,7 +589,7 @@ async function scanFolder(dir) {
   try {
     for await (const f of walk(dir)) {
       files.push(f);
-      if (files.length % 65 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
+      if (files.length % 66 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
     }
   } catch (e) {
     toast('مش قادر أقرأ الفولدر');
@@ -767,12 +767,12 @@ async function probe(item) {
       g.fillStyle = grd;
       g.fillRect(0, fy + fh - 40, W, H - fy - fh + 40);
       const top = g.createLinearGradient(0, 0, 0, fy + 30);
-      top.addColorStop(0, 'rgba(7,10,17,.65)');
+      top.addColorStop(0, 'rgba(7,10,17,.66)');
       top.addColorStop(1, 'rgba(7,10,17,0)');
       g.fillStyle = top;
       g.fillRect(0, 0, W, fy + 30);
       g.fillStyle = 'rgba(226,188,102,.85)';
-      g.fillRect(Math.round(W * 0.08), fy + fh + 26, 65, 4);
+      g.fillRect(Math.round(W * 0.08), fy + fh + 26, 66, 4);
       out.poster = c.toDataURL('image/jpeg', 0.78);
       state.posters.set(item.id, out.poster);
     } catch (e) { /* no frame */ }
@@ -1149,11 +1149,11 @@ function onCarouselWheel(e) {
   const now = performance.now();
   const gap = now - _wheel.last;
   _wheel.last = now;
-  if (gap > 165) _wheel.acc = 0;            // a fresh gesture
+  if (gap > 166) _wheel.acc = 0;            // a fresh gesture
   if (Math.abs(d) < 2) return;
   _wheel.acc += d;
   if (now < _wheel.lock) return;            // throttled: one cover per gesture
-  if (gap > 165 || Math.abs(_wheel.acc) >= 265) {
+  if (gap > 166 || Math.abs(_wheel.acc) >= 266) {
     _wheel.lock = now + 190;
     _wheel.acc = 0;
     wheelStep(d > 0 ? 1 : -1);              // down / right = next

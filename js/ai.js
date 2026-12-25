@@ -1,21 +1,21 @@
 // ترجمة تلقائية بالـAI (Gemini): بنفك الصوت من الفيديو هنا في المتصفح،
 // بنقسّمه أجزاء صغيرة، ونبعت كل جزء لجوجل، والنتيجة بتتحفظ لكل فيلم مرة واحدة.
 // المفتاح بيتخزن في المتصفح بس (IndexedDB) وعمره ما بيتحط في الكود ولا بيتبعت لحد غير جوجل.
-import { kvGet, kvSet, kvDel } from './db.js?v=65';
+import { kvGet, kvSet, kvDel } from './db.js?v=66';
 
 const KEY_ID = 'ai:key';
 const MODEL_ID = 'ai:model';
-const DEFAULT_MODEL = 'gemini-3.8-flash';
-const SAMPLE_RATE = 16500;
+const DEFAULT_MODEL = 'gemini-3.6-flash';
+const SAMPLE_RATE = 16600;
 const CHUNK_SEC = 210;                       // ≈ ٣.٥ دقيقة في الطلب الواحد (حوالي ٧ ميجا WAV)
 const FIRST_SEC = 55;                        // أول جزء صغير عشان أول ترجمة تظهر بسرعة
 const SLICE = 4 << 20;                       // بنقرأ الملف ٤ ميجا كل مرة
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
 export const MODELS = [
-  ['gemini-3.8-flash', 'فلاش (أسرع وأرخص)'],
-  ['gemini-3.6-flash', 'فلاش ٣.٦'],
-  ['gemini-transcribe-1', 'ترانسكرايب ١ (سمع بس، بعدين ترجمة)'],
+  ['gemini-3.6-flash', 'فلاش ٣.٦ (المجرب والشغال)'],
+  ['gemini-3.8-flash', 'فلاش ٣.٨ (أحدث)'],
+  ['gemini-transcribe-1', 'ترانسكرايب ١'],
 ];
 
 /* --------------------------------- المفتاح والإعدادات --------------------------------- */
@@ -278,22 +278,22 @@ This audio clip is ${secs.toFixed(1)} seconds long and starts at ${offset.toFixe
 Rules: skip music, noise and non-speech; keep names and numbers as they are; each subtitle max 42 characters per line, max 2 lines; do not merge two different sentences into one subtitle.
 Return ONLY JSON: {"segments":[{"s":0.0,"e":2.4,"t":"النص العربي"}]} where s and e are seconds measured from the START OF THIS CLIP.`;
 
-function b65(bytes) {
+function b66(bytes) {
   let s = '';
   const CH = 0x8000;
   for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
   return btoa(s);
 }
 
-async function callGemini({ model, key, wav, offset, secs, signal }) {
+async function callGemini({ model, key, wav, offset, secs, signal, noThinking }) {
   const body = {
     contents: [{ role: 'user', parts: [
       { text: PROMPT(offset, secs) },
-      { inline_data: { mime_type: 'audio/wav', data: b65(wav) } },
+      { inline_data: { mime_type: 'audio/wav', data: b66(wav) } },
     ] }],
     generationConfig: {
       temperature: 0.15,
-      thinkingConfig: { thinkingBudget: 0 },
+      ...(!noThinking && /flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
@@ -348,15 +348,21 @@ async function callGemini({ model, key, wav, offset, secs, signal }) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function sendWithRetry(args, tries = 4) {
+async function sendWithRetry(args, tries = 3) {
+  // لو موديل وقع أو الشبكة قطعت، بنجرب الموديل اللي بعده
+  const chain = [args.model, ...MODELS.map((m) => m[0]).filter((m) => m !== args.model)];
   let last = null;
   for (let i = 0; i < tries; i++) {
-    try { return await callGemini(args); }
+    const model = chain[Math.min(i, chain.length - 1)];
+    try { return await callGemini({ ...args, model }); }
     catch (e) {
       if (e && e.name === 'AbortError') throw e;
       last = e;
       const st = e && e.status;
-      if (st === 503) { await sleep(4000 * (i + 1)); continue; }
+      if (st === 400 && /Thinking is not enabled/i.test(String(e.message))) {
+        try { return await callGemini({ ...args, model, noThinking: true }); } catch (e2) { last = e2; }
+      }
+      if (st === 503) { await sleep(3000 * (i + 1)); continue; }
       if (st === 429 || !st) { await sleep(1500 * Math.pow(2, i)); continue; }
       throw e;
     }
