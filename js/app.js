@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=55';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=55';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=55';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=55';
+import { ICON } from './icons.js?v=56';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=56';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=56';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=56';
 
-const VERSION = 55;
+const VERSION = 56;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -200,7 +200,7 @@ function pickItemToBind() {
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
       <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
   sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
-    <div style="max-height:55vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div style="max-height:56vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
     <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
   m.hidden = false;
   $('#itCancel').onclick = () => { m.hidden = true; };
@@ -540,8 +540,9 @@ function confirmBox(title, text, ok, cb) {
 
 /* ---------------------------------- positions / favourites ---------------------------------- */
 const positions = {
-  async get(id) { return state.posCache.get(id) || null; },
+  async get(id) { if (state.hiddenMode) return null; return state.posCache.get(id) || null; },
   async set(id, t, d, done) {
+    if (state.hiddenMode) return;
     const rec = { t, d, done: !!done, at: Date.now() };
     state.posCache.set(id, rec);
     await kvSet('pos:' + id, rec);
@@ -1066,7 +1067,7 @@ const player = new Player({
   metaLine: (it) => infoLine(it).replace(/<\/?span>/g, ' ').replace(/\s+/g, ' ').trim(),
   onStep: (n) => { if (state.queue[n]) openAt(state.queue, n); },
   onToggleWall: (force) => toggleWall(force),
-  onExit: () => { render(); focusCard(state.focusIdx); },
+  onExit: () => { exitHidden(); render(); focusCard(state.focusIdx); },
 });
 
 let lastPlayed = null;
@@ -1299,6 +1300,59 @@ async function pickFolder() {
   }
 }
 
+let hiddenBackup = null;
+
+async function enterHidden() {
+  if (!window.showOpenFilePicker) {
+    toast('المتصفح ده مش بيدعم اختيار ملف. استخدم كروم أو إيدج.');
+    return;
+  }
+  try {
+    const ext = [...VIDEO_EXT].map((e) => '.' + e);
+    const handles = await window.showOpenFilePicker({
+      id: 'mishkat-hidden', multiple: true,
+      types: [{ description: 'فيديو', accept: { 'video/*': ext } }],
+    });
+    const items = [];
+    for (const h of handles) {
+      let f;
+      try { f = await h.getFile(); } catch (e) { continue; }
+      if (!VIDEO_EXT.has(extOf(f.name))) continue;
+      items.push({
+        id: 'hidden:' + f.name + ':' + f.size + ':' + f.lastModified,
+        rel: f.name, name: f.name, title: titleOf(f.name), ext: extOf(f.name),
+        size: f.size, mtime: f.lastModified, subs: [], coverUrl: null, hidden: true,
+        getFile: () => h.getFile(),
+      });
+    }
+    if (!items.length) { toast('مفيش فيديو في اللي اختارته'); return; }
+    hiddenBackup = { items: state.items, folder: state.folder, demo: state.demo, sel: state.sel };
+    state.hiddenMode = true;
+    state.items = items;
+    state.demo = false;
+    state.folder = '';
+    state.sel = 0;
+    openAt(state.items, 0);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    toast('مش قادر أفتح الملف');
+  }
+}
+
+function exitHidden() {
+  if (!state.hiddenMode) return;
+  state.hiddenMode = false;
+  for (const it of state.items) { if (it.coverUrl) URL.revokeObjectURL(it.coverUrl); }
+  if (hiddenBackup) {
+    state.items = hiddenBackup.items;
+    state.folder = hiddenBackup.folder;
+    state.demo = hiddenBackup.demo;
+    state.sel = hiddenBackup.sel;
+    hiddenBackup = null;
+  }
+  render();
+}
+
 async function pickFiles() {
   if (!window.showOpenFilePicker) {
     toast('المتصفح ده مش بيدعم اختيار ملف. استخدم كروم أو إيدج.');
@@ -1411,6 +1465,8 @@ async function init() {
   $('#cNext').onclick = () => { const n = state.queue.length; if (n) { state.sel = (state.sel + 1) % n; render(); } };
   $('#btnPick2').onclick = pickFolder;
   const pf = $('#btnPickFile'); if (pf) pf.onclick = pickFiles;
+  const bh = $('#btnHidden');
+  if (bh) bh.onclick = () => { $('#wallMore').hidden = true; enterHidden(); };
   const bo = $('#btnOpen'), bp = $('#openPanel');
   if (bo && bp) {
     bo.onclick = (e) => { e.stopPropagation(); bp.hidden = !bp.hidden; };

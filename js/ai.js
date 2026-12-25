@@ -1,7 +1,7 @@
 // ترجمة تلقائية بالـAI (Gemini): بنفك الصوت من الفيديو هنا في المتصفح،
 // بنقسّمه أجزاء صغيرة، ونبعت كل جزء لجوجل، والنتيجة بتتحفظ لكل فيلم مرة واحدة.
 // المفتاح بيتخزن في المتصفح بس (IndexedDB) وعمره ما بيتحط في الكود ولا بيتبعت لحد غير جوجل.
-import { kvGet, kvSet, kvDel } from './db.js?v=55';
+import { kvGet, kvSet, kvDel } from './db.js?v=56';
 
 const KEY_ID = 'ai:key';
 const MODEL_ID = 'ai:model';
@@ -294,7 +294,18 @@ async function callGemini({ model, key, wav, offset, secs, signal }) {
     },
   };
   const url = API + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+  // لو الشبكة علّقت، منستناش للأبد
+  const to = new AbortController();
+  const timer = setTimeout(() => to.abort(new DOMException('timeout', 'TimeoutError')), 90000);
+  const onAbort = () => to.abort();
+  if (signal) signal.addEventListener('abort', onAbort, { once: true });
+  let r;
+  try {
+    r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: to.signal });
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', onAbort);
+  }
   if (!r.ok) {
     const txt = await r.text().catch(() => '');
     const err = new Error('api:' + r.status + ':' + txt.slice(0, 300));
@@ -340,10 +351,11 @@ export async function translateItem(item, { onProgress, signal } = {}) {
   const key = await getKey();
   if (!key) { const e = new Error('no-key'); e.code = 'no-key'; throw e; }
   const model = await getModel();
-  const cid = cacheId(item);
+  // الوضع المخفي: مفيش أي أثر على الجهاز
+  const cid = item.hidden ? 'ai:hidden:' + Date.now() : cacheId(item);
   const report = (o) => { try { onProgress && onProgress(o); } catch (e) {} };
 
-  const cached = await kvGet(cid);
+  const cached = item.hidden ? null : await kvGet(cid);
   const doneChunks = new Set();
   if (cached && cached.chunks) {
     for (let i = 0; i < cached.chunks; i++) {
@@ -364,7 +376,7 @@ export async function translateItem(item, { onProgress, signal } = {}) {
     if (signal && signal.aborted) throw new DOMException('aborted', 'AbortError');
     const secs = c.wav.length / 2 / SAMPLE_RATE;
     const segs = await sendWithRetry({ model, key, wav: c.wav, offset: c.start, secs, signal });
-    await kvSet('ai:chunk:' + cid + ':' + c.index, { cues: segs, at: Date.now() });
+    if (!item.hidden) await kvSet('ai:chunk:' + cid + ':' + c.index, { cues: segs, at: Date.now() });
     for (const s of segs) cues.push(s);
     sent++;
     report({ phase: 'send', done: sent, total: planned || c.index + 1, seconds: c.start });
@@ -409,7 +421,7 @@ export async function translateItem(item, { onProgress, signal } = {}) {
     uniq.push(c);
   }
   const rec = { cues: uniq, model, at: Date.now(), chunks: (info && info.chunks) || planned, seconds: (info && info.seconds) || dur };
-  await kvSet(cid, rec);
+  if (!item.hidden) await kvSet(cid, rec);
   report({ phase: 'done', done: uniq.length, total: uniq.length, seconds: rec.seconds });
   return rec;
 }
