@@ -1,6 +1,6 @@
-import { ICON } from './icons.js?v=57';
-import { parseSubtitles, SubtitleView } from './subs.js?v=57';
-import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=57';
+import { ICON } from './icons.js?v=58';
+import { parseSubtitles, SubtitleView } from './subs.js?v=58';
+import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=58';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -199,6 +199,7 @@ export class Player {
     else if (k === 'r') this.rotate(e.shiftKey ? -90 : 90);
     else if (k === 'h') this.toggleFlip();
     else if (k === '0') this.resetTransform();
+    else if (k === 'o') { this.ctx.onOpenChooser && this.ctx.onOpenChooser(); }
     else if (k === 'v') { this.toggleChrome(); }
     else if (k === 'g') { this.ctx.onToggleWall && this.ctx.onToggleWall(); }
     else if (k === 'Escape') {
@@ -540,8 +541,8 @@ export class Player {
     const h = this.root.clientHeight || window.innerHeight || 800;
     const w = this.root.clientWidth || window.innerWidth || 1200;
     const base = Number(this.settings.subSize) || 44;
-    const byH = base * Math.max(0.57, Math.min(1.5, h / 900));
-    const byW = w * 0.057;                    // never wider than the window allows
+    const byH = base * Math.max(0.58, Math.min(1.5, h / 900));
+    const byW = w * 0.058;                    // never wider than the window allows
     const px = Math.max(16, Math.round(Math.min(byH, byW)));
     this.root.style.setProperty('--sub-size', px + 'px');
     // keep the band clear of the bottom control bar at any window shape

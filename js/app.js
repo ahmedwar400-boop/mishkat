@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=57';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=57';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=57';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=57';
+import { ICON } from './icons.js?v=58';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=58';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=58';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=58';
 
-const VERSION = 57;
+const VERSION = 58;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -200,7 +200,7 @@ function pickItemToBind() {
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
       <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
   sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
-    <div style="max-height:57vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div style="max-height:58vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
     <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
   m.hidden = false;
   $('#itCancel').onclick = () => { m.hidden = true; };
@@ -491,6 +491,7 @@ function askText({ title, value = '', placeholder = '', ok = 'حفظ' }, cb) {
 }
 
 const KEYS_WALL = [
+  ['O', 'افتح ملف أو مجلد (في أي وضع)'],
   ['← →', 'تنقّل بين الأغلفة'],
   ['Enter أو Space', 'تشغيل الغلاف اللي في النص'],
   ['عجلة الماوس', 'الغلاف اللي بعده أو اللي قبله'],
@@ -501,6 +502,7 @@ const KEYS_WALL = [
   ['؟', 'قائمة الاختصارات دي'],
 ];
 const KEYS_PLAYER = [
+  ['O', 'افتح ملف أو مجلد'],
   ['Space أو K', 'تشغيل أو إيقاف'],
   ['← →', 'قدّم أو رجّع ٥ ثواني (مع Shift: ٣٠)'],
   ['↑ ↓', 'الصوت يعلى أو يوطى'],
@@ -1068,6 +1070,7 @@ const player = new Player({
   onStep: (n) => { if (state.queue[n]) openAt(state.queue, n); },
   onToggleWall: (force) => toggleWall(force),
   onExit: () => { exitHidden(); render(); focusCard(state.focusIdx); },
+  onOpenChooser: () => { player.close(); setTimeout(showOpenChooser, 160); },
 });
 
 let lastPlayed = null;
@@ -1173,6 +1176,7 @@ document.addEventListener('keydown', (e) => {
   const wallOpen = document.body.classList.contains('wall-open');
   if (typing && e.key !== 'Escape') return;          // letters belong to the search box
   if (player.isOpen && !wallOpen) return;
+  if (!player.isOpen && k === 'o') { e.preventDefault(); showOpenChooser(); return; }
   if (k === 'c') { e.preventDefault(); toggleCovers(); return; }
   if (!player.isOpen && k === 'v') { e.preventDefault(); toggleWall(); return; }
   if (!player.isOpen && (e.key === '*' || e.key === 'Multiply')) { e.preventDefault(); revealPrivate(true); return; }
@@ -1354,6 +1358,11 @@ function exitHidden() {
     hiddenBackup = null;
   }
   render();
+}
+
+function showOpenChooser() {
+  const bp = $('#openPanel');
+  if (bp) { bp.hidden = false; }
 }
 
 async function pickFiles() {
