@@ -1,6 +1,6 @@
-import { ICON } from './icons.js?v=50';
-import { parseSubtitles, SubtitleView } from './subs.js?v=50';
-import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=50';
+import { ICON } from './icons.js?v=51';
+import { parseSubtitles, SubtitleView } from './subs.js?v=51';
+import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=51';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
