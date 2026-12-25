@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=59';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=59';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=59';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=59';
+import { ICON } from './icons.js?v=60';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=60';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=60';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=60';
 
-const VERSION = 59;
+const VERSION = 60;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -200,7 +200,7 @@ function pickItemToBind() {
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
       <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
   sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
-    <div style="max-height:59vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div style="max-height:60vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
     <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
   m.hidden = false;
   $('#itCancel').onclick = () => { m.hidden = true; };
@@ -509,6 +509,7 @@ const KEYS_PLAYER = [
   ['M', 'الصوت يتكتم ويرجع'],
   ['F', 'ملء الشاشة'],
   ['N / P', 'الملف اللي بعده / اللي قبله'],
+  ['Page Down / Page Up', 'الملف اللي بعده / اللي قبله'],
   ['S', 'الترجمة تظهر وتختفي'],
   ['V', 'شريط المشغّل يختفي ويظهر'],
   ['G', 'المكتبة فوق الفيلم (شبكة الأغلفة)'],

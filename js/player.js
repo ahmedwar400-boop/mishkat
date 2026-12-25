@@ -1,6 +1,6 @@
-import { ICON } from './icons.js?v=59';
-import { parseSubtitles, SubtitleView } from './subs.js?v=59';
-import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=59';
+import { ICON } from './icons.js?v=60';
+import { parseSubtitles, SubtitleView } from './subs.js?v=60';
+import { translateItem, getCache, clearCache, getKey, AI_INFO } from './ai.js?v=60';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -193,8 +193,8 @@ export class Player {
     else if (k === 'ArrowDown') { if (!(e.target instanceof HTMLInputElement)) { e.preventDefault(); this.setVolume(Math.max(0, Number($('#vol', this.root).value) - 10)); } }
     else if (k === 'm') this.toggleMute();
     else if (k === 'f') this.toggleFull();
-    else if (k === 'n') this.step(1);
-    else if (k === 'p') this.step(-1);
+    else if (k === 'n' || k === 'PageDown') { e.preventDefault(); this.step(1); }
+    else if (k === 'p' || k === 'PageUp') { e.preventDefault(); this.step(-1); }
     else if (k === 's') this.toggleSubs();
     else if (k === 'r') this.rotate(e.shiftKey ? -90 : 90);
     else if (k === 'h') this.toggleFlip();
@@ -454,6 +454,7 @@ export class Player {
       let why = 'الترجمة وقفت';
       if (e && e.code === 'no-key') why = 'حط مفتاح Gemini من الإعدادات';
       else if (/:429/.test(msg)) why = 'الحد المجاني خلص مؤقتًا — جرّب بعد شوية';
+      else if (/:503/.test(msg)) why = 'خدمة الترجمة مشغولة دلوقتي — جرّب تاني بعد دقيقة';
       else if (/:40[013]/.test(msg)) why = 'المفتاح مش مقبول — راجع المفتاح في الإعدادات';
       else if (/no-audio/.test(msg)) why = 'الملف ده مفيهوش صوت';
       else if (/no-webcodecs|no-mp4box/.test(msg)) why = 'المتصفح ده مش قادر يفك صوت الملف ده';
@@ -540,8 +541,8 @@ export class Player {
     const h = this.root.clientHeight || window.innerHeight || 800;
     const w = this.root.clientWidth || window.innerWidth || 1200;
     const base = Number(this.settings.subSize) || 44;
-    const byH = base * Math.max(0.59, Math.min(1.5, h / 900));
-    const byW = w * 0.059;                    // never wider than the window allows
+    const byH = base * Math.max(0.60, Math.min(1.5, h / 900));
+    const byW = w * 0.060;                    // never wider than the window allows
     const px = Math.max(16, Math.round(Math.min(byH, byW)));
     this.root.style.setProperty('--sub-size', px + 'px');
     // keep the band clear of the bottom control bar at any window shape
@@ -824,7 +825,7 @@ export class Player {
     let win = null;
     try {
       if (kind === 'pip' && 'documentPictureInPicture' in window) {
-        win = await documentPictureInPicture.requestWindow({ width: 1000, height: 590 });
+        win = await documentPictureInPicture.requestWindow({ width: 1000, height: 600 });
         const doc = win.document;
         const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = cssUrl;
         doc.head.appendChild(link);
