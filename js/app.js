@@ -1,9 +1,9 @@
-import { ICON } from './icons.js?v=66';
-import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=66';
-import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=66';
-import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=66';
+import { ICON } from './icons.js?v=67';
+import { kvGet, kvSet, kvDel, kvKeys, kvDelPrefix } from './db.js?v=67';
+import { Player, fmtTime, keyLetter, isTextEntry } from './player.js?v=67';
+import { getKey, saveKey, clearKey, getModel, saveModel, MODELS } from './ai.js?v=67';
 
-const VERSION = 66;
+const VERSION = 67;
 const VIDEO_EXT = new Set(['mp4', 'webm', 'm4v', 'mov', 'mkv', 'ogv', 'ogg', 'avi', 'mpg', 'mpeg', 'ts', 'm2ts', 'flv', 'wmv', '3gp']);
 const SUB_EXT = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 const IMG_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp', 'gif']);
@@ -46,13 +46,13 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.remove('show'), 2660);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2670);
 }
 
 function titleOf(name) {
   let t = baseOf(name).replace(/[._]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
   // strip common release junk
-  t = t.replace(/\b(1080p|720p|2166p|4k|bluray|brrip|webrip|web-dl|x266|x266|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/\b(1080p|720p|2167p|4k|bluray|brrip|webrip|web-dl|x267|x267|hevc|aac|hdr|dubbed|multi)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
   return t || baseOf(name);
 }
 
@@ -200,7 +200,7 @@ function pickItemToBind() {
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
       <span style="color:var(--dim);font-size:11px">${esc((it.ext || '').toUpperCase())}</span></button>`).join('');
   sheet.innerHTML = `<h3>اربط زرار لفيلم</h3><p>اختار الفيلم، وبعدها دوس الزرار اللي يفتحه.</p>
-    <div style="max-height:66vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
+    <div style="max-height:67vh;overflow:auto">${rows || '<p>مفيش ملفات</p>'}</div>
     <div class="row"><button class="btn" id="itCancel">إلغاء</button></div>`;
   m.hidden = false;
   $('#itCancel').onclick = () => { m.hidden = true; };
@@ -318,7 +318,7 @@ function openAlbumSwitcher(anchor) {
   document.body.appendChild(m);
   const w = m.offsetWidth, hh = m.offsetHeight;
   m.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
-  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 66)) + 'px';
+  m.style.top = Math.round(Math.max(80, (window.innerHeight - hh) / 2 - 67)) + 'px';
   albumState.el = m;
   setTimeout(() => document.addEventListener('pointerdown', albumOutside), 10);
 }
@@ -589,7 +589,7 @@ async function scanFolder(dir) {
   try {
     for await (const f of walk(dir)) {
       files.push(f);
-      if (files.length % 66 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
+      if (files.length % 67 === 0) scanTxt.textContent = `بقرأ الفولدر… ${files.length} ملف`;
     }
   } catch (e) {
     toast('مش قادر أقرأ الفولدر');
@@ -767,12 +767,12 @@ async function probe(item) {
       g.fillStyle = grd;
       g.fillRect(0, fy + fh - 40, W, H - fy - fh + 40);
       const top = g.createLinearGradient(0, 0, 0, fy + 30);
-      top.addColorStop(0, 'rgba(7,10,17,.66)');
+      top.addColorStop(0, 'rgba(7,10,17,.67)');
       top.addColorStop(1, 'rgba(7,10,17,0)');
       g.fillStyle = top;
       g.fillRect(0, 0, W, fy + 30);
       g.fillStyle = 'rgba(226,188,102,.85)';
-      g.fillRect(Math.round(W * 0.08), fy + fh + 26, 66, 4);
+      g.fillRect(Math.round(W * 0.08), fy + fh + 26, 67, 4);
       out.poster = c.toDataURL('image/jpeg', 0.78);
       state.posters.set(item.id, out.poster);
     } catch (e) { /* no frame */ }
@@ -1149,11 +1149,11 @@ function onCarouselWheel(e) {
   const now = performance.now();
   const gap = now - _wheel.last;
   _wheel.last = now;
-  if (gap > 166) _wheel.acc = 0;            // a fresh gesture
+  if (gap > 167) _wheel.acc = 0;            // a fresh gesture
   if (Math.abs(d) < 2) return;
   _wheel.acc += d;
   if (now < _wheel.lock) return;            // throttled: one cover per gesture
-  if (gap > 166 || Math.abs(_wheel.acc) >= 266) {
+  if (gap > 167 || Math.abs(_wheel.acc) >= 267) {
     _wheel.lock = now + 190;
     _wheel.acc = 0;
     wheelStep(d > 0 ? 1 : -1);              // down / right = next
@@ -1305,7 +1305,62 @@ function bindDrawer() {
 }
 
 /* ---------------------------------- folder ---------------------------------- */
+/* ---------------------- نسخة ويندوز (Electron) ---------------------- */
+const IS_DESKTOP = () => !!(window.desktop && window.desktop.isDesktop);
+
+async function fileFromPath(rec) {
+  const url = window.desktop.urlFor(rec.path);
+  const r = await fetch(url);
+  const b = await r.blob();
+  return new File([b], rec.name, { type: b.type || '' });
+}
+
+function itemFromPath(rec, hidden) {
+  return {
+    id: (hidden ? 'hidden:' : 'path:') + rec.path,
+    rel: rec.name, name: rec.name, title: titleOf(rec.name), ext: extOf(rec.name),
+    size: rec.size || 0, mtime: rec.mtime || 0, coverUrl: null, hidden: !!hidden,
+    subs: (rec.subs || []).map((s) => ({ name: s.name, label: s.name.replace(/\.[^.]+$/, ''), getFile: () => fileFromPath(s) })),
+    getFile: () => fileFromPath(rec),
+  };
+}
+
+function itemsFromDesktop(files) {
+  return (files || [])
+    .filter((f) => VIDEO_EXT.has(extOf(f.name)))
+    .map((f) => itemFromPath(f, false));
+}
+
+async function desktopPickFolder() {
+  const r = await window.desktop.pickFolder();
+  if (!r) return;
+  if (state.settings.mode === 'hidden') {
+    const items = itemsFromDesktop(r.files).map((it) => ({ ...it, id: 'hidden:' + it.id, hidden: true }));
+    if (!items.length) { toast('مفيش فيديو في الفولدر ده'); return; }
+    hiddenBackup = { items: state.items, folder: state.folder, demo: state.demo, sel: state.sel };
+    state.hiddenMode = true; state.items = items; state.demo = false; state.folder = ''; state.sel = 0;
+    openAt(state.items, 0);
+    return;
+  }
+  const items = itemsFromDesktop(r.files);
+  state.items = items; state.folder = r.dir; state.demo = false; state.sel = 0;
+  render(); queuePosters();
+  toast(`لقيت ${items.length} فيلم في الفولدر`);
+}
+
+async function desktopRestoreFolder() {
+  try {
+    const r = await window.desktop.lastFolder();
+    if (!r || !r.files || !r.files.length) return false;
+    state.items = itemsFromDesktop(r.files);
+    state.folder = r.dir; state.demo = false;
+    render(); queuePosters();
+    return true;
+  } catch (e) { return false; }
+}
+
 async function pickFolder() {
+  if (IS_DESKTOP()) { await desktopPickFolder(); return; }
   if (!window.showDirectoryPicker) {
     toast('المتصفح ده مش بيدعم اختيار فولدر. استخدم كروم أو إيدج.');
     return;
@@ -1454,6 +1509,25 @@ function showOpenChooser() {
 }
 
 async function pickFiles() {
+  if (IS_DESKTOP()) {
+    const files = await window.desktop.pickFile({ multiple: true });
+    if (!files || !files.length) return;
+    if (state.settings.mode === 'hidden') {
+      const items = itemsFromDesktop(files).map((it) => ({ ...it, id: 'hidden:' + it.id, hidden: true }));
+      if (!items.length) { toast('مفيش فيديو في اللي اختارته'); return; }
+      hiddenBackup = { items: state.items, folder: state.folder, demo: state.demo, sel: state.sel };
+      state.hiddenMode = true; state.items = items; state.demo = false; state.folder = ''; state.sel = 0;
+      openAt(state.items, 0);
+      return;
+    }
+    const items = itemsFromDesktop(files);
+    if (!items.length) { toast('مفيش فيديو في اللي اختارته'); return; }
+    state.items = items.concat(state.items.filter((x) => !items.some((y) => y.id === x.id)));
+    state.demo = false;
+    render(); queuePosters();
+    openAt(items, 0);
+    return;
+  }
   if (!window.showOpenFilePicker) {
     toast('المتصفح ده مش بيدعم اختيار ملف. استخدم كروم أو إيدج.');
     return;
@@ -1615,8 +1689,13 @@ async function init() {
     toast(`سحبت ${files.length} ملف`);
   });
 
-  const restored = await restoreFolder();
-  if (restored === 'none') render();
+  if (IS_DESKTOP()) {
+    const ok = await desktopRestoreFolder();
+    if (!ok) render();
+  } else {
+    const restored = await restoreFolder();
+    if (restored === 'none') render();
+  }
   try { await restoreFiles(); } catch (e) {}
 
   if ('serviceWorker' in navigator) {
